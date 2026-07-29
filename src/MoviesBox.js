@@ -577,6 +577,15 @@ const MoviesBox = () => {
   };
   const TVSeriesData = [
     {
+      id: 215072,
+      name: "A Shop for killers",
+      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/7yUY1HUyQuybbvkAAhLzQ7x1l9g.jpg",
+      seriesData: [
+        { season: 1, episodes: 8 },
+        { season: 2, episodes: 8 },
+      ],
+    },
+    {
       id: 158282,
       name: "Lock UPP",
       img: "https://media.themoviedb.org/t/p/w600_and_h900_face/hRMpjPcg3P4wsdCl61KNXum1Itf.jpg",
@@ -679,6 +688,26 @@ const MoviesBox = () => {
     },
   ];
   const MoviesData = [
+    {
+      id: 969681,
+      name: "Spiderman Brand New Day",
+      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/iPOn6DinuVyLY17YM9mKuPofV08.jpg",
+    },
+    {
+      id: 1081003,
+      name: "SuperGirl",
+      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/1QCWdqzTfh2x9UylVpspIU6QTuM.jpg",
+    },
+    {
+      id: 1368337,
+      name: "Odyssey",
+      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/5rhTDKUhPYvpdQIijFIs5VoWsON.jpg",
+    },
+    {
+      id: 1315772,
+      name: "Minions Monsters",
+      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/nz7i42yhLIJ4ve9JKgM6NthoLHO.jpg",
+    },
     {
       id: 1475803,
       name: "Governor",
