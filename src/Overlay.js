@@ -1,6 +1,6 @@
 import React from "react";
 
-const Overlay = ({ channel }) => {
+const Overlay = ({ channel, delay = "10" }) => {
   const [showOverlay, setShowOverlay] = React.useState(Boolean(channel));
 
   React.useEffect(() => {
@@ -9,7 +9,7 @@ const Overlay = ({ channel }) => {
       return undefined;
     }
     setShowOverlay(true);
-    const timer = setTimeout(() => setShowOverlay(false), 5 * 1000);
+    const timer = setTimeout(() => setShowOverlay(false), delay * 1000);
     return () => clearTimeout(timer);
   }, [channel]);
 
