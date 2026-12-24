@@ -215,7 +215,8 @@ const MoviesData = [
 // const channelNumberArray = [885, 886, 887];
 const channelNumberArray = ["tsn1", "tsn2", "tsn3", "tsn4", "tsn5"];
 // const channelNumberArrayESPN = [44, 45];
-const channelNumberArrayESPN = ["espn-usa", "espn2-usa"];
+const channelNumberArrayESPN = ["espn-usa", "espn2-usa", "espn-deportes"];
+const channelNumberArrayFoxSports = ["fox-sports-1-usa"];
 const channelNumberArrayHBO = [
   { channelNumber: 690, name: "HBO Comedy" },
   { channelNumber: 691, name: "HBO Family" },
@@ -857,7 +858,7 @@ const MoviesBox = () => {
 
         <div className="channel-group">
           <div className="group-label">Click To Watch Live (close ads)</div>
-          <div className="group-label">Live Sony TV</div>
+          <div className="group-label">Live TSN TV</div>
           <div className="button-cluster">
             {channelNumberArray.map((ele, i) => (
               <button
@@ -881,11 +882,31 @@ const MoviesBox = () => {
                 key={ele}
                 className="downloadButton"
                 onClick={() => {
+                  console.log("url", liveTVChannelUrl(ele));
+
                   setChannel(liveTVChannelUrl(ele));
                   footballFrameref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
                 }}
               >
                 {`ESPN ${i + 1}`}
+              </button>
+            ))}
+          </div>
+          <div className="group-label">Live Fox Sports TV</div>
+          <div className="button-cluster">
+            {channelNumberArrayFoxSports.map((ele, i) => (
+              <button
+                type="button"
+                key={ele}
+                className="downloadButton"
+                onClick={() => {
+                  console.log("url", liveTVChannelUrl(ele));
+
+                  setChannel(liveTVChannelUrl(ele));
+                  footballFrameref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+              >
+                {`FoxSports ${i + 1}`}
               </button>
             ))}
           </div>
