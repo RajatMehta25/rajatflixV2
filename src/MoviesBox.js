@@ -6,6 +6,7 @@ import { toast } from "react-toastify";
 import { Tabs } from "antd";
 import { jsonData } from "./LiveTvChannels";
 import SongCard from "./SongCard";
+import SongPlayer from "./SongPlayer";
 import useHandleDivWheel from "./useHandleDivWheel";
 import useGithubApi from "./useGithubApi";
 import UserCount from "./UserCount";
@@ -211,8 +212,10 @@ const MoviesData = [
   { id: 1628367, name: "Kartavya", img: "https://media.themoviedb.org/t/p/w600_and_h900_face/2I689w0K02r5oXawo08W8yNYIzx.jpg" },
 ];
 
-const channelNumberArray = [885, 886, 887];
-const channelNumberArrayESPN = [44, 45];
+// const channelNumberArray = [885, 886, 887];
+const channelNumberArray = ["tsn1", "tsn2", "tsn3", "tsn4", "tsn5"];
+// const channelNumberArrayESPN = [44, 45];
+const channelNumberArrayESPN = ["espn-usa", "espn2-usa"];
 const channelNumberArrayHBO = [
   { channelNumber: 690, name: "HBO Comedy" },
   { channelNumber: 691, name: "HBO Family" },
@@ -341,6 +344,16 @@ const MoviesBox = () => {
     });
   }, []);
 
+  const selectSong = useCallback(
+    (link, name) => {
+      if (!link) return;
+      setSongPlayLink(link);
+      setNowPlaying(name || "");
+      logContentEvent("song_play", name || "", "song");
+    },
+    [logContentEvent],
+  );
+
   // Only attempt ad removal on same-origin iframes; cross-origin content is inaccessible.
   const handleIframeLoad = useCallback(() => {
     try {
@@ -387,8 +400,7 @@ const MoviesBox = () => {
       if (!SongData.length) return;
       const currentIndex = SongData.findIndex((ele) => ele.downloadLink === playingLink);
       const nextIndex = currentIndex === -1 ? 0 : (currentIndex + delta + SongData.length) % SongData.length;
-      setSongPlayLink(SongData[nextIndex].downloadLink);
-      setNowPlaying(SongData[nextIndex].name);
+      selectSong(SongData[nextIndex].downloadLink, SongData[nextIndex].name);
     };
 
     ms.setActionHandler("play", async () => {
@@ -416,7 +428,7 @@ const MoviesBox = () => {
     return () => {
       ["play", "pause", "previoustrack", "nexttrack", "seekto"].forEach((action) => ms.setActionHandler(action, null));
     };
-  }, [playingLink, nowPlaying, SongData]);
+  }, [playingLink, nowPlaying, SongData, selectSong]);
 
   const searchMovieFrame = useCallback(() => {
     if (!searchFrame?.trim()) return movieFrame?.slice(1) || [];
@@ -712,21 +724,20 @@ const MoviesBox = () => {
               photo={ele.image}
               link={ele.downloadLink}
               name={ele.name}
+              isActive={ele.downloadLink === playingLink}
+              onSelectSong={selectSong}
               key={`${ele.name}-${i}`}
-              setSongPlayLink={setSongPlayLink}
-              setNowPlaying={setNowPlaying}
             />
           ))}
         </div>
-        <div className="now-playing-dock">
-          <div className="now-playing-title">{nowPlaying || "Nothing playing yet"}</div>
-          <div className="audio-controls">
-            <audio ref={audioRef} controls loop preload="none" src={playingLink} playsInline />
-            <button type="button" className="downloadButton" onClick={showCastDialog}>
-              Play on TV (Android/PC)
-            </button>
-          </div>
-        </div>
+        <SongPlayer
+          audioRef={audioRef}
+          songs={SongData}
+          playingLink={playingLink}
+          nowPlaying={nowPlaying}
+          onSelectSong={selectSong}
+          onCast={showCastDialog}
+        />
       </div>
 
       <div className="glass-section">
@@ -858,7 +869,7 @@ const MoviesBox = () => {
                   footballFrameref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
                 }}
               >
-                {`Sony Ten ${i + 1}`}
+                {`TSN ${i + 1}`}
               </button>
             ))}
           </div>
@@ -878,8 +889,8 @@ const MoviesBox = () => {
               </button>
             ))}
           </div>
-          <div className="group-label">Live HBO TV</div>
-          <div className="button-cluster">
+          {/* <div className="group-label">Live HBO TV</div> */}
+          {/* <div className="button-cluster">
             {channelNumberArrayHBO.map((ele) => (
               <button
                 type="button"
@@ -893,8 +904,8 @@ const MoviesBox = () => {
                 {ele.name}
               </button>
             ))}
-          </div>
-          <div className="group-label">Live WWE TV</div>
+          </div> */}
+          {/* <div className="group-label">Live WWE TV</div>
           <div className="button-cluster">
             {channelNumberArrayWWE.map((ele) => (
               <button
@@ -909,8 +920,8 @@ const MoviesBox = () => {
                 {ele.name}
               </button>
             ))}
-          </div>
-          <div className="group-label">Live BBC TV</div>
+          </div> */}
+          {/* <div className="group-label">Live BBC TV</div>
           <div className="button-cluster">
             {channelNumberArrayBBC.map((ele, i) => (
               <button
@@ -925,7 +936,7 @@ const MoviesBox = () => {
                 {`BBC ${i + 1}`}
               </button>
             ))}
-          </div>
+          </div> */}
         </div>
 
         <div className="search-bar">
