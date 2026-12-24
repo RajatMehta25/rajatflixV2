@@ -16,7 +16,8 @@ const HowToDownload = () => {
       <iframe
         className="iframe"
         src="https://drive.google.com/file/d/1G7hoZYQoii-5ikqlzAjNAAG1jK66FSNN/preview"
-        allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen ; download"
+        title="How to download example"
+        allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
         allowFullScreen
       />
     </div>

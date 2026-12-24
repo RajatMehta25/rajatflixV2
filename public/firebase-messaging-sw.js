@@ -1,6 +1,6 @@
 // Scripts for firebase and firebase messaging
-importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js");
-importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js");
+importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js");
+importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js");
 
 // Initialize the Firebase app in the service worker by passing the generated config
 const firebaseConfig = {
@@ -17,15 +17,15 @@ firebase.initializeApp(firebaseConfig);
 
 // Retrieve firebase messaging
 const messaging = firebase.messaging();
-const link = payload?.data?.link || "https://rajatflix.vercel.app/Home";
+const DEFAULT_LINK = "https://rajatflix.vercel.app/Home";
+
 messaging.onBackgroundMessage(function (payload) {
   console.log("Received background message ", payload);
-  // Customize notification here
-  const notificationTitle = payload.notification.title;
+  const notificationTitle = payload?.notification?.title || "RajatFlix";
   const notificationOptions = {
-    body: payload.notification.body,
-    icon: payload.notification.image,
-    data: { url: link },
+    body: payload?.notification?.body || "",
+    icon: payload?.notification?.image,
+    data: { url: payload?.data?.link || DEFAULT_LINK },
   };
 
   self.registration.showNotification(notificationTitle, notificationOptions);
@@ -33,18 +33,17 @@ messaging.onBackgroundMessage(function (payload) {
 
 self.addEventListener("notificationclick", function (event) {
   event.notification.close();
+  const url = event.notification.data?.url || DEFAULT_LINK;
   event.waitUntil(
-    clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (clientList) {
-      const url = event.notification.data.url;
-      if (!url) return;
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (clientList) {
       for (const client of clientList) {
         if (client.url === url && "focus" in client) {
           return client.focus();
         }
       }
-      if (client.openWindow) {
-        return clients.openWindow(url);
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(url);
       }
-    })
+    }),
   );
 });

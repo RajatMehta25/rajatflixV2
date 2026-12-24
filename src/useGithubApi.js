@@ -1,19 +1,32 @@
 import { useEffect } from "react";
 
-const useGithubApi = (...args) => {
+const useGithubApi = (url, setData, setFirstLink, setFirstName) => {
   useEffect(() => {
-    try {
-      fetch(args[0])
-        .then((res) => res.json())
-        .then((data) => {
-          if (args[1]) args[1](data.data);
-          if (args[2]) args[2](data.data[0].downloadLink ?? "");
-          if (args[3]) args[3](data.data[0].name);
-        });
-    } catch (error) {
-      console.error("Error fetching data from GitHub API:", error);
-    }
-  }, []);
+    if (!url || typeof setData !== "function") return undefined;
+    const controller = new AbortController();
+    let active = true;
+
+    const fetchData = async () => {
+      try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const json = await response.json();
+        const rows = Array.isArray(json?.data) ? json.data : [];
+        if (!active) return;
+        setData(rows);
+        if (typeof setFirstLink === "function") setFirstLink(rows[0]?.downloadLink ?? "");
+        if (typeof setFirstName === "function") setFirstName(rows[0]?.name ?? "");
+      } catch (error) {
+        if (error.name !== "AbortError") console.error("Error fetching data from GitHub API:", error);
+      }
+    };
+
+    fetchData();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [url, setData, setFirstLink, setFirstName]);
 };
 
 export default useGithubApi;

@@ -1,8 +1,8 @@
 const Disclaimer = () => {
   return (
-    <div>
-      <hr />
-      <h3>Disclaimer:</h3>
+    <div className="glass-section" style={{ maxWidth: "1200px", margin: "0 auto 3rem", textAlign: "left", alignItems: "flex-start" }}>
+      <div className="eyebrow">Legal</div>
+      <h3 style={{ marginBottom: "0.25rem" }}>Disclaimer</h3>
       <p>
         Our platform merely displays links to audiovisual content located on servers of third parties and provided and/or
         transmitted by third parties. We DO NOT host nor transmit any audiovisual content itself and DO NOT control nor

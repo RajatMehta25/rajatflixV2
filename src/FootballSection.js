@@ -1,133 +1,113 @@
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 import FootballCard from "./FootballCard";
 import LoadingCard from "./LoadingCard";
 import { logEvent } from "firebase/analytics";
 import moment from "moment";
-import { analytics } from "./firebase";
-import { AuthContext } from "./context";
+import { getAnalyticsInstance } from "./firebase";
+
 const FootballSection = ({
   loadingFootballCard,
   searchChannel,
-  // fetchFootballSources,
   selectedCategory,
   setFootballCardData,
   setFootballCardLoading,
   onChangeChannelSearch,
-  user,
   setFootballCardSources,
   footballFrameref,
   setChannel,
 }) => {
-  // const FootballCardDataApi = () => {
-  //   fetch(`https://ws.kora-api.top/api/matches/${moment().format("YYYY-MM-DD")}?t=59`)
-  //     .then((res) => res.json())
-  //     .then((data) => setFootballCardData(data));
-  // };
-  let retry = 0;
-  const FootballCardDataApiV2 = () => {
+  const retryRef = useRef(0);
+  const activeRef = useRef(true);
+  const retryTimerRef = useRef(null);
+
+  const fetchFootballCardData = useCallback(async () => {
     setFootballCardLoading(true);
-    // fetch(`https://streamed.pk/api/matches/football`)
     try {
-      // fetch(`https://streamed.pk/api/matches/all`)
-      fetch(`https://damitv.st/papi/matches/all`)
-        // fetch(`https://damitv.st/papi/api/streams`)
-        .then((res) => res.json())
-        .then((data) => {
-          setFootballCardData(data);
-          setFootballCardLoading(false);
-          onChangeChannelSearch("");
-          console.log("FootballCardDataV2", data);
-        });
-      retry++;
+      const response = await fetch("https://damitv.st/papi/matches/all");
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      if (!activeRef.current) return;
+      setFootballCardData(Array.isArray(data) ? data : []);
+      onChangeChannelSearch("");
+      retryRef.current = 0;
     } catch (error) {
       console.error("Error fetching football card data:", error);
-      if (retry < 5) FootballCardDataApiV2();
-
-      setFootballCardLoading(false);
+      if (activeRef.current && retryRef.current < 5) {
+        retryRef.current += 1;
+        retryTimerRef.current = setTimeout(fetchFootballCardData, 1000 * retryRef.current);
+      } else {
+        retryRef.current = 0;
+      }
+    } finally {
+      if (activeRef.current) setFootballCardLoading(false);
     }
-  };
+  }, [onChangeChannelSearch, setFootballCardData, setFootballCardLoading]);
+
   useEffect(() => {
-    FootballCardDataApiV2();
-  }, []);
+    activeRef.current = true;
+    fetchFootballCardData();
+    return () => {
+      activeRef.current = false;
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    };
+  }, [fetchFootballCardData]);
+
   const fetchFootballSources = async (sources, channels, streamedSources) => {
+    if (!Array.isArray(sources) || sources.length === 0 || !sources[0]?.id) return;
+
     const userAgent = navigator.userAgent || navigator.vendor || window.opera;
-    const streamedSourcesArray = streamedSources.map((source) => ({
+    const streamedSourcesArray = (Array.isArray(streamedSources) ? streamedSources : []).map((source) => ({
       id: source.id,
       name: source.name,
-      // embedUrl: `https://embed.st/embed/${source.source}/${source.id}/1`,
       embedUrl: `https://embedindia.st/embed/${source.id}`,
     }));
-    const newChannels = [...channels, ...streamedSourcesArray];
-    if (/android/i.test(userAgent)) {
+    const newChannels = [...(Array.isArray(channels) ? channels : []), ...streamedSourcesArray];
+
+    if (/android/i.test(userAgent) && typeof navigator.vibrate === "function") {
       navigator.vibrate(200);
     }
-    logEvent(analytics, `${user.displayName}-${sources.id}`, {
-      user: user?.displayName || "guest",
-      timestamp: moment().format("YYYY-MM-DD HH:mm:ss"),
-      category: "football",
-    });
-    // navigator.vibrate(200);
 
-    // const results = await Promise.allSettled(
-    //   sources.map(({ source, id }) =>
-    //     // fetch(`https://pooembed.eu/embed/${source}/${id}`)
-    //     fetch(`https://damitv.st/embed/?id=${id}`).then((r) => {
-    //       if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    //       return r.json();
-    //     }),
-    //   ),
-    // );
+    const analytics = getAnalyticsInstance();
+    if (analytics) {
+      logEvent(analytics, "match_select", {
+        match_id: String(sources[0].id),
+        timestamp: moment().format("YYYY-MM-DD HH:mm:ss"),
+        category: "football",
+      });
+    }
 
-    // const ok = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
-
-    // const FD = ok.flat(Infinity);
     setFootballCardSources(newChannels);
-    // console.log("Selected sources for fetching:", sources);
-    footballFrameref.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    footballFrameref?.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     setChannel(`https://damitv.st/embed/?id=${sources[0].id}`);
-
-    // const failed = results.filter((r) => r.status === "rejected").length;
-    // if (failed) console.warn(`Skipped ${failed} failed request(s).`);
   };
+
+  const allMatches = searchChannel();
+  const matches = (Array.isArray(allMatches) ? allMatches : []).filter((ele) => ele?.category === selectedCategory);
 
   return (
     <div>
-      <div
-        // className="HideScroll"
-        style={{
-          display: "flex",
-          // overflowX: "scroll",
-          flexWrap: "wrap",
-          gap: "1rem",
-          width: "100%",
-        }}
-        // ref={FootballCardref}
-      >
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem", width: "100%" }}>
         {loadingFootballCard ? (
           <LoadingCard />
         ) : (
-          searchChannel().map((ele, i) => {
-            if (ele?.category === selectedCategory)
-              return (
-                <FootballCard
-                  poster={ele.poster}
-                  key={ele.id}
-                  homeLogo={ele?.teams?.home?.badge}
-                  awayLogo={ele?.teams?.away?.badge}
-                  homeName={ele?.teams?.home?.name}
-                  awayName={ele?.teams?.away?.name}
-                  status={ele?.status}
-                  time={ele.date}
-                  // score={ele.score}
-                  league={ele.league}
-                  onClick={() => fetchFootballSources(ele.sources, ele?.tvChannels, ele?.substreams)}
-                  index={i + 1}
-                />
-              );
-          })
+          matches.map((ele) => (
+            <FootballCard
+              poster={ele.poster}
+              key={ele.id}
+              homeLogo={ele?.teams?.home?.badge}
+              awayLogo={ele?.teams?.away?.badge}
+              homeName={ele?.teams?.home?.name}
+              awayName={ele?.teams?.away?.name}
+              status={ele?.status}
+              time={ele.date}
+              league={ele.league}
+              onClick={() => fetchFootballSources(ele.sources, ele?.tvChannels, ele?.substreams)}
+            />
+          ))
         )}
       </div>
     </div>
   );
 };
+
 export default FootballSection;

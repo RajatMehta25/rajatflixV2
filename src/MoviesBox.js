@@ -1,93 +1,326 @@
-import { useState, useEffect, useRef, useCallback, useContext, Suspense, lazy } from "react";
-import MovieCard from "./MovieCard";
-import moment from "moment";
-import FootballCard from "./FootballCard";
-import HowToDownload from "./HowToDownload";
+import { useState, useEffect, useRef, useCallback, Suspense, lazy, useMemo } from "react";
+import { format } from "date-fns";
+import { logEvent } from "firebase/analytics";
+import { getAnalyticsInstance } from "./firebase";
+import { toast } from "react-toastify";
+import { Tabs } from "antd";
+import { jsonData } from "./LiveTvChannels";
 import SongCard from "./SongCard";
-import { MdOutlineDownloading } from "react-icons/md";
-import { FaMicrophone } from "react-icons/fa";
-import { use } from "react";
-import { TiChartLine } from "react-icons/ti";
-// import { CastButton, useCastSession } from "react-google-cast";
-import { motion } from "motion/react";
-import MusicPlayer from "./MusicPlayer";
 import useHandleDivWheel from "./useHandleDivWheel";
 import useGithubApi from "./useGithubApi";
-import KapilBox from "./KapilBox";
-import LoadingCard from "./LoadingCard";
-import { constructNow, set } from "date-fns";
-import { Link } from "react-router-dom";
-import "./FootballCard.css";
-import { logEvent } from "firebase/analytics";
-import { analytics } from "./firebase";
-import { AuthContext } from "./context";
 import UserCount from "./UserCount";
 import Overlay from "./Overlay";
-import { Button, Input, Radio, Tabs } from "antd";
-import { toast } from "react-toastify";
-import { jsonData } from "./LiveTvChannels";
-// import { FootballSection } from "./FootballSection";
+import "./FootballCard.css";
+
 const FootballSection = lazy(() => import("./FootballSection"));
 
+const FALLBACK_LOGO = "https://github.com/RajatMehta25/rajatflixV2/blob/main/public/rajatflix.png?raw=true";
+
+const SOURCE_CONFIG = [
+  {
+    key: "Source_1",
+    label: "Source 1",
+    tv: (id, season, episode) => `https://vidcore.net/tv/${id}/${season}/${episode}?hideServer=true`,
+    movie: (id) => `https://vidcore.net/movie/${id}?hideServer=true`,
+  },
+  {
+    key: "Source_2",
+    label: "Source 2",
+    tv: (id, season, episode) => `https://web.nxsha.app/embed/tv/${id}/${season}/${episode}`,
+    movie: (id) => `https://web.nxsha.app/embed/movie/${id}`,
+  },
+  {
+    key: "Source_3",
+    label: "Source 3",
+    tv: (id, season, episode) => `https://www.vidking.net/embed/tv/${id}/${season}/${episode}`,
+    movie: (id) => `https://www.vidking.net/embed/movie/${id}`,
+  },
+  {
+    key: "Source_4",
+    label: "Source 4",
+    tv: (id, season, episode) => `https://player.vidplus.to/embed/tv/${id}/${season}/${episode}`,
+    movie: (id) => `https://player.vidplus.to/embed/movie/${id}`,
+  },
+  {
+    key: "Source_5",
+    label: "Source 5",
+    tv: (id, season, episode) => `https://streambox-scrapper.vercel.app/stream/series/${id}/${season}/${episode}`,
+    movie: (id) => `https://streambox-scrapper.vercel.app/stream/movie/${id}`,
+  },
+];
+
+const TVSeriesData = [
+  {
+    id: 215072,
+    name: "A Shop for killers",
+    img: "https://media.themoviedb.org/t/p/w600_and_h900_face/7yUY1HUyQuybbvkAAhLzQ7x1l9g.jpg",
+    seriesData: [
+      { season: 1, episodes: 8 },
+      { season: 2, episodes: 8 },
+    ],
+  },
+  {
+    id: 158282,
+    name: "Lock UPP",
+    img: "https://media.themoviedb.org/t/p/w600_and_h900_face/hRMpjPcg3P4wsdCl61KNXum1Itf.jpg",
+    seriesData: [
+      { season: 1, episodes: 71 },
+      { season: 2, episodes: 10 },
+    ],
+  },
+  {
+    id: 326367,
+    name: "Alliance",
+    img: "https://media.themoviedb.org/t/p/w600_and_h900_face/t9Og3WjlXcptadBFhLFJL3cSMDy.jpg",
+    seriesData: [{ season: 1, episodes: 8 }],
+  },
+  {
+    id: 240983,
+    name: "Sapne vs Everyone",
+    img: "https://media.themoviedb.org/t/p/w600_and_h900_face/ajBMZ9JNpfrecj4xpZz49tCONBm.jpg",
+    seriesData: [
+      { season: 1, episodes: 5 },
+      { season: 2, episodes: 5 },
+    ],
+  },
+  {
+    id: 247769,
+    name: "Kapil Sharma",
+    img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRMl3eP7UPS03MX_lRpn0XqWIVR0hizM1nEFg&s",
+    seriesData: [
+      { season: 1, episodes: 13 },
+      { season: 2, episodes: 13 },
+      { season: 3, episodes: 14 },
+      { season: 4, episodes: 13 },
+    ],
+  },
+  {
+    id: 94997,
+    name: "House of the Dragon",
+    img: "https://media.themoviedb.org/t/p/w600_and_h900_face/7V0Ebks0GgpKvQ7QbLAIdX5dos4.jpg",
+    seriesData: [
+      { season: 1, episodes: 10 },
+      { season: 2, episodes: 8 },
+      { season: 3, episodes: 1 },
+    ],
+  },
+  {
+    id: 220102,
+    name: "Spider Noir",
+    img: "https://m.media-amazon.com/images/S/pv-target-images/68a476ef999551fb0e7053dcf4e8da0dd4d528557a2ef6b8b1dfc955eb258bd3.png",
+    seriesData: [{ season: 1, episodes: 8 }],
+  },
+  {
+    id: 273240,
+    name: "Off Campus",
+    img: "https://m.media-amazon.com/images/S/pv-target-images/f19c7e550a4c984dd0fed38014bc6baefc59c09e4c342b6d390851a4ea70da85.png",
+    seriesData: [{ season: 1, episodes: 8 }],
+  },
+  {
+    id: 60574,
+    name: "The Peaky Blinders",
+    img: "https://m.media-amazon.com/images/S/pv-target-images/f7ffc4ffa21f3ae373bacf9502771bf724f2503b177e415d8aacc56d6ca05970.jpg",
+    seriesData: [
+      { season: 1, episodes: 6 },
+      { season: 2, episodes: 6 },
+      { season: 3, episodes: 6 },
+      { season: 4, episodes: 6 },
+      { season: 5, episodes: 6 },
+      { season: 6, episodes: 6 },
+    ],
+  },
+  {
+    id: 90966,
+    name: "Gullak",
+    img: "https://image.tmdb.org/t/p/original/47fUYgqURqbp0aT65CJdmOKHyJj.jpg",
+    seriesData: [
+      { season: 1, episodes: 5 },
+      { season: 2, episodes: 5 },
+      { season: 3, episodes: 5 },
+      { season: 4, episodes: 5 },
+      { season: 5, episodes: 7 },
+    ],
+  },
+  {
+    id: 96421,
+    name: "Hostel Daze ",
+    img: "https://media.themoviedb.org/t/p/w600_and_h900_face/5GZQ9BWhCifOe82PngY1xgqVEuG.jpg",
+    seriesData: [
+      { season: 1, episodes: 5 },
+      { season: 2, episodes: 4 },
+      { season: 3, episodes: 6 },
+      { season: 4, episodes: 6 },
+    ],
+  },
+];
+
+const MoviesData = [
+  { id: 1003596, name: "Avengers:Doomsday", img: "https://www.themoviedb.org/t/p/w1280/jzPwsojjFStf5lR5Nm07w2hH56G.jpg" },
+  { id: 1170608, name: "Dune Part 3", img: "https://www.themoviedb.org/t/p/w1280/d43fvHQsIMa4kpyhKXw0haEJIvI.jpg" },
+  {
+    id: 969681,
+    name: "Spiderman Brand New Day",
+    img: "https://media.themoviedb.org/t/p/w600_and_h900_face/iPOn6DinuVyLY17YM9mKuPofV08.jpg",
+  },
+  {
+    id: 1081003,
+    name: "SuperGirl",
+    img: "https://media.themoviedb.org/t/p/w600_and_h900_face/1QCWdqzTfh2x9UylVpspIU6QTuM.jpg",
+  },
+  { id: 1368337, name: "Odyssey", img: "https://media.themoviedb.org/t/p/w600_and_h900_face/5rhTDKUhPYvpdQIijFIs5VoWsON.jpg" },
+  {
+    id: 1315772,
+    name: "Minions Monsters",
+    img: "https://media.themoviedb.org/t/p/w600_and_h900_face/nz7i42yhLIJ4ve9JKgM6NthoLHO.jpg",
+  },
+  { id: 1475803, name: "Governor", img: "https://media.themoviedb.org/t/p/w600_and_h900_face/cdWjYREo8RXkPxnZLvuG08QJrP.jpg" },
+  {
+    id: 1351908,
+    name: "BAharat Bahgya Vidhata",
+    img: "https://media.themoviedb.org/t/p/w600_and_h900_face/tf5lLrrikOswHKHpzW0UiHycJEx.jpg",
+  },
+  {
+    id: 1308553,
+    name: "Hai Jawani Toh IShq hona h",
+    img: "https://media.themoviedb.org/t/p/w600_and_h900_face/vmlJz6qVzYgei2V74GvnmcuQfW.jpg",
+  },
+  { id: 931285, name: "Mortal Kombat", img: "https://image.tmdb.org/t/p/original/mUExj4VneG3S0Ysufxnj9JPZEHQ.jpg" },
+  { id: 936075, name: "Michael", img: "https://image.tmdb.org/t/p/original/5HgVwIzug5iCoprtj4ZSvcHjjI1.jpg" },
+  { id: 687163, name: "Project Hail Mary", img: "https://image.tmdb.org/t/p/original/kutdTXxqWJ7KYmnll8nSrtWWsCR.jpg" },
+  {
+    id: 1439930,
+    name: "The Punisher",
+    img: "https://media.themoviedb.org/t/p/w600_and_h900_face/qQclTgLMDvGBuUBFGHRipxkEwWR.jpg",
+  },
+  {
+    id: 1628448,
+    name: "Maa Behen",
+    img: "https://media.themoviedb.org/t/p/w116_and_h174_face/dpQIeEunpgj0C4rngb6OFb4zSd1.jpg",
+  },
+  {
+    id: 1239134,
+    name: "Bhoot Bangla",
+    img: "https://media.themoviedb.org/t/p/w600_and_h900_face/79RBp8afL4u4z3nVGR78z6eIvBB.jpg",
+  },
+  {
+    id: 1320660,
+    name: "Pati Patni Aur Woh Do",
+    img: "https://media.themoviedb.org/t/p/w600_and_h900_face/x0RUPvba4JlCCkyyEZGlQFIFVuF.jpg",
+  },
+  { id: 1628367, name: "Kartavya", img: "https://media.themoviedb.org/t/p/w600_and_h900_face/2I689w0K02r5oXawo08W8yNYIzx.jpg" },
+];
+
+const channelNumberArray = [885, 886, 887];
+const channelNumberArrayESPN = [44, 45];
+const channelNumberArrayHBO = [
+  { channelNumber: 690, name: "HBO Comedy" },
+  { channelNumber: 691, name: "HBO Family" },
+  { channelNumber: 692, name: "HBO Latino" },
+  { channelNumber: 693, name: "HBO Signature" },
+  { channelNumber: 321, name: "HBO 1" },
+  { channelNumber: 694, name: "HBO Zone" },
+  { channelNumber: 689, name: "HBO 2" },
+];
+const channelNumberArrayWWE = [{ channelNumber: 376, name: "WWE" }];
+const channelNumberArrayBBC = [
+  { channelNumber: 305, name: "BBC AMerica" },
+  { channelNumber: 306, name: "BBC" },
+  { channelNumber: 307, name: "BBC Sport" },
+  { channelNumber: 308, name: "BBC News" },
+  { channelNumber: 309, name: "BBC World" },
+  { channelNumber: 310, name: "BBC One" },
+];
+
+const liveTVChannelUrl = (channelNumber) => `https://ondemand.st/embed/channel/?id=${channelNumber}`;
+
+const SourcePanel = ({
+  config,
+  searchTVSeriesSource,
+  onSearchTVSeriesSourceChange,
+  searchMovieSource,
+  onSearchMovieSourceChange,
+  seriesList,
+  moviesList,
+  onSelectSeries,
+  onSelectMovie,
+}) => (
+  <div className="source-panel">
+    <h2>Series {config.label}</h2>
+    <div className="search-bar">
+      <input
+        onChange={(e) => onSearchTVSeriesSourceChange(e.target.value)}
+        value={searchTVSeriesSource}
+        placeholder="Search TV Series"
+        className="search"
+      />
+    </div>
+    <div className="netflixRow">
+      <div className="rowPoster">
+        {seriesList.map((ele) => (
+          <button type="button" key={ele.id} className="downloadButtonSeries" onClick={() => onSelectSeries(config, ele)}>
+            <img src={ele.img} alt={ele.name} />
+            <div className="posterTitle">{ele.name}</div>
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <h2>Movies {config.label}</h2>
+    <div className="search-bar">
+      <input
+        onChange={(e) => onSearchMovieSourceChange(e.target.value)}
+        value={searchMovieSource}
+        placeholder="Search Movie"
+        className="search"
+      />
+    </div>
+    <div className="netflixRow">
+      <div className="rowPoster">
+        {moviesList.map((ele) => (
+          <button type="button" key={ele.id} className="downloadButtonSeries" onClick={() => onSelectMovie(config, ele)}>
+            <img src={ele.img} alt={ele.name} />
+            <div className="posterTitle">{ele.name}</div>
+          </button>
+        ))}
+      </div>
+    </div>
+  </div>
+);
+
 const MoviesBox = () => {
-  const Kapilref = useRef();
-  const Movieref = useRef();
+  const containerRef = useRef();
   const playref = useRef();
   const iframeRef = useRef(null);
   const FootballNewref = useRef();
-  const Footballref = useRef();
-  const Songref = useRef();
   const FootballCardref = useRef();
-  const Telegramref = useRef();
+  const Songref = useRef();
   const audioRef = useRef();
   const footballFrameref = useRef();
-  const [search, onChangeSearch] = useState("");
-  const [searchFrame, onChangeSearchFrame] = useState("");
+  const NewContentRef = useRef();
 
+  const [searchFrame, onChangeSearchFrame] = useState("");
   const [channelSearch, onChangeChannelSearch] = useState("");
   const [searchSong, onChangeSearchSong] = useState("");
-  const [serachTelegram, onChangeSearchTelegram] = useState("");
+  const [searchMovieSource, onSearchMovieSourceChange] = useState("");
+  const [searchTVSeriesSource, onSearchTVSeriesSourceChange] = useState("");
 
-  const [data, setData] = useState([]);
-  const [footballData, setFootballData] = useState([]);
   const [SongData, setSongData] = useState([]);
-  const [FootballCardData, setFootballCardData] = useState([]);
-  const [playingLink, setSongPlayLink] = useState("");
-  const [kapils02, setKapilS02] = useState([]);
   const [movieFrame, setMovieFrame] = useState([]);
-  // we'll set playLink once movieFrame loads (skip 0th index)
+  const [playingLink, setSongPlayLink] = useState("");
   const [playLink, setplayLink] = useState("");
   const [nowPlaying, setNowPlaying] = useState("");
-  // Carousel state for MovieFrame cards
   const [activeIndex, setActiveIndex] = useState(0);
-  const slideDuration = 5000; // ms per slide
-  const [progress, setProgress] = useState(0); // 0-100 for progress animation
-  const progressTimerRef = useRef(null);
-  const autoplayRef = useRef(null);
-  const [isListening, setIsListening] = useState(false);
-  const [iframeLink, setIframeLink] = useState("");
-  const [episode, setEpisode] = useState("https://drive.google.com/file/d/15PBFDR6x-ncSwuBNWKF7gW-BUlvnJPeL/preview");
+  const [NewContentSrc, setNewContentSrc] = useState("");
   const [channel, setChannel] = useState("");
-  const [telegramData, setTelegramData] = useState([]);
-  const [matchData, setMatchData] = useState({});
-  const [iframeLoaded, setIframeLoaded] = useState(false);
+  const [FootballCardData, setFootballCardData] = useState([]);
+  const [FootballCardSources, setFootballCardSources] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("football");
   const [loadingFootballCard, setFootballCardLoading] = useState(false);
-  const [slowFootballSources, setSlowFootballSources] = useState([]);
-  const [NewContentSrc, setNewContentSrc] = useState("");
-  const NewContentRef = useRef();
-  const [mode, setMode] = useState("top");
-  const handleModeChange = (e) => {
-    setMode(e);
-    setSelectedCategory(e);
-    console.log(e);
-  };
-  const { user } = useContext(AuthContext) || {};
+  const [footballSource2, setFootballSource2] = useState("");
+  const [seriesObject, setSeriesObject] = useState({});
+  const [key, setKey] = useState("Source_1");
 
-  useHandleDivWheel(Kapilref);
-  useHandleDivWheel(FootballNewref);
-  useHandleDivWheel(Songref);
-  useHandleDivWheel(FootballCardref);
+  useHandleDivWheel(containerRef);
 
   useGithubApi(
     "https://raw.githubusercontent.com/RajatMehta25/TV/main/Songs.json",
@@ -95,33 +328,34 @@ const MoviesBox = () => {
     setSongPlayLink,
     setNowPlaying,
   );
-  useGithubApi("https://raw.githubusercontent.com/RajatMehta25/TV/main/Movie.json", setData, onChangeSearch);
-  useGithubApi("https://raw.githubusercontent.com/RajatMehta25/TV/main/MovieFrame.json", setMovieFrame, onChangeSearchFrame);
-  useGithubApi("https://raw.githubusercontent.com/RajatMehta25/TV/main/Kapil.json", setKapilS02);
-  useGithubApi("https://raw.githubusercontent.com/RajatMehta25/TV/main/football_channels.json", setFootballData);
+  useGithubApi("https://raw.githubusercontent.com/RajatMehta25/TV/main/MovieFrame.json", setMovieFrame);
 
-  useEffect(() => {
-    if (iframeLoaded) {
-      const iframe = document?.getElementById("myIframe");
-      const iframeDocument = iframe?.contentDocument || iframe?.contentWindow?.document;
-      const adElements = iframeDocument?.querySelectorAll("iframe,img,a,script");
-      adElements.forEach((ele) => {
-        if (
-          ele?.src?.includes("ads") ||
-          ele?.src?.includes("ad") ||
-          ele?.src?.includes("xads") ||
-          ele?.src?.includes("xadsmart") ||
-          ele?.src?.includes("/xads.js") ||
-          ele?.src?.includes("https://c.adsco.re/") ||
-          ele?.src?.includes("soliads") ||
-          ele?.href?.includes("ad")
-        ) {
+  const logContentEvent = useCallback((eventName, contentName, category) => {
+    const analytics = getAnalyticsInstance();
+    if (!analytics) return;
+    logEvent(analytics, eventName, {
+      content_name: contentName,
+      category,
+      timestamp: format(new Date(), "yyyy-MM-dd HH:mm:ss"),
+    });
+  }, []);
+
+  // Only attempt ad removal on same-origin iframes; cross-origin content is inaccessible.
+  const handleIframeLoad = useCallback(() => {
+    try {
+      const doc = iframeRef.current?.contentDocument;
+      if (!doc) return;
+      const adElements = doc.querySelectorAll("iframe,img,a,script");
+      adElements?.forEach((ele) => {
+        const src = ele.src || ele.href || "";
+        if (/(^|[/.])(ads?|xads?|soliads)([/.]|$)|c\.adsco\.re/i.test(src)) {
           ele.remove();
         }
       });
+    } catch (err) {
+      console.warn("Unable to inspect iframe content:", err);
     }
-  }, [playLink]);
-  const [FootballCardSources, setFootballCardSources] = useState([]);
+  }, []);
 
   // when movieFrame loads, set initial playLink and activeIndex using the sliced frames
   useEffect(() => {
@@ -129,79 +363,49 @@ const MoviesBox = () => {
     if (frames.length > 0) {
       setplayLink(frames[0].playLink);
       setActiveIndex(0);
-      // start progress for initial slide
-      setProgress(100);
     }
   }, [movieFrame]);
 
   useEffect(() => {
-    // const isPlaying = !audioRef.paused && audioRef.currentTime > 0 && !audioRef.ended;
-    audioRef.current.play();
     const audio = audioRef.current;
-    if (!audio || !("mediaSession" in navigator)) return;
+    if (!audio) return undefined;
+    audio.play().catch(() => {
+      // Autoplay is blocked until the user interacts; the play button handles that.
+    });
+    if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return undefined;
 
     const ms = navigator.mediaSession;
-    navigator.mediaSession.metadata = new MediaMetadata({
+    const currentSong = SongData.find((ele) => ele.downloadLink === playingLink);
+    ms.metadata = new MediaMetadata({
       title: nowPlaying,
       artist: "Rajat Mehta",
-      // album: "Coding Beats",
-      // artwork: [
-      //   {
-      //     src: SongData?.filter((ele) => ele.downloadLink === playingLink)[0]?.image,
-      //     sizes: "96x96",
-      //     type: "image/*",
-      //   },
-      //   {
-      //     src: SongData?.filter((ele) => ele.downloadLink === playingLink)[0]?.image,
-      //     sizes: "512x512",
-      //     type: "image/*",
-      //   },
-      // ],
-      artwork: [
-        {
-          src:
-            SongData?.filter((ele) => ele.downloadLink === playingLink)[0]?.image ||
-            "https://github.com/RajatMehta25/rajatflixV2/blob/main/public/rajatflix.png?raw=true",
-        },
-      ],
-    });
-    ms.setActionHandler("play", async () => {
-      await audio.play();
-      ms.playbackState = "playing";
+      artwork: [{ src: currentSong?.image || FALLBACK_LOGO }],
     });
 
+    const changeTrack = (delta) => {
+      if (!SongData.length) return;
+      const currentIndex = SongData.findIndex((ele) => ele.downloadLink === playingLink);
+      const nextIndex = currentIndex === -1 ? 0 : (currentIndex + delta + SongData.length) % SongData.length;
+      setSongPlayLink(SongData[nextIndex].downloadLink);
+      setNowPlaying(SongData[nextIndex].name);
+    };
+
+    ms.setActionHandler("play", async () => {
+      try {
+        await audio.play();
+        ms.playbackState = "playing";
+      } catch (err) {
+        console.warn("MediaSession play failed:", err);
+      }
+    });
     ms.setActionHandler("pause", () => {
       audio.pause();
       ms.playbackState = "paused";
     });
-
-    ms.setActionHandler("previoustrack", () => {
-      // your logic: go to previous track in playlist
-      if (SongData[0].downloadLink === playingLink) {
-        setSongPlayLink(SongData[0].downloadLink);
-        setNowPlaying(SongData[0].name);
-      } else {
-        const currentIndex = SongData.findIndex((ele) => ele.downloadLink === playingLink);
-        setSongPlayLink(SongData[currentIndex - 1].downloadLink);
-        setNowPlaying(SongData[currentIndex - 1].name);
-      }
-    });
-
-    ms.setActionHandler("nexttrack", () => {
-      // your logic: go to next track in playlist
-      if (SongData[SongData.length - 1].downloadLink === playingLink) {
-        setSongPlayLink(SongData[SongData.length - 1].downloadLink);
-        setNowPlaying(SongData[SongData.length - 1].name);
-      } else {
-        const currentIndex = SongData.findIndex((ele) => ele.downloadLink === playingLink);
-        setSongPlayLink(SongData[currentIndex + 1].downloadLink);
-        setNowPlaying(SongData[currentIndex + 1].name);
-      }
-    });
-
+    ms.setActionHandler("previoustrack", () => changeTrack(-1));
+    ms.setActionHandler("nexttrack", () => changeTrack(1));
     ms.setActionHandler("seekto", (details) => {
       if (details.fastSeek && "fastSeek" in audio) {
-        // @ts-ignore
         audio.fastSeek(details.seekTime);
         return;
       }
@@ -209,202 +413,121 @@ const MoviesBox = () => {
     });
 
     return () => {
-      // Cleanup handlers when component unmounts
-      ms.setActionHandler("play", null);
-      ms.setActionHandler("pause", null);
-      ms.setActionHandler("previoustrack", null);
-      ms.setActionHandler("nexttrack", null);
-      ms.setActionHandler("seekto", null);
+      ["play", "pause", "previoustrack", "nexttrack", "seekto"].forEach((action) => ms.setActionHandler(action, null));
     };
-  }, [playingLink, audioRef.current]);
+  }, [playingLink, nowPlaying, SongData]);
 
-  const searchMovieFrame = () => {
+  const searchMovieFrame = useCallback(() => {
     if (!searchFrame?.trim()) return movieFrame?.slice(1) || [];
+    const term = searchFrame.toLowerCase().trim();
+    return (movieFrame || []).filter((ele) => ele.name?.toLowerCase().includes(term));
+  }, [movieFrame, searchFrame]);
 
-    const searchMovie = searchFrame.toLowerCase().trim();
-    // filter by searchFrame, then skip the 0th index from the resulting array
-    let newData = movieFrame?.filter((ele) => ele.name.toLowerCase().includes(searchMovie));
-    if (!newData) return [];
-    return newData;
-  };
-
-  const searchChannel = () => {
-    if (!channelSearch?.trim()) return FootballCardData;
-
-    const searchTerm = channelSearch.toLowerCase().trim();
-
-    const newData = FootballCardData?.filter((ele) => {
+  const searchChannel = useCallback(() => {
+    const matches = Array.isArray(FootballCardData) ? FootballCardData : [];
+    if (!channelSearch?.trim()) return matches;
+    const term = channelSearch.toLowerCase().trim();
+    return matches.filter((ele) => {
       const homeName = ele?.teams?.home?.name?.toLowerCase() || "";
       const awayName = ele?.teams?.away?.name?.toLowerCase() || "";
-
-      return (homeName.includes(searchTerm) || awayName.includes(searchTerm)) && ele?.category === selectedCategory;
+      return (homeName.includes(term) || awayName.includes(term)) && ele?.category === selectedCategory;
     });
+  }, [FootballCardData, channelSearch, selectedCategory]);
 
-    return newData ?? [];
-  };
-  const searchSongs = () => {
-    let newData = SongData?.filter((ele) => ele.name.toLowerCase().includes(searchSong.toLowerCase().trim()));
+  const searchSongs = useCallback(() => {
+    const term = searchSong.toLowerCase().trim();
+    return (SongData || []).filter((ele) => ele.name?.toLowerCase().includes(term));
+  }, [SongData, searchSong]);
 
-    // setFilteredData(newData ?? data);
-    return newData;
-  };
-
-  //Football
-
-  // const MatchDetails = (id) => {
-  //   // fetch(`https://ws.kora-api.top/api/matche/${ID}/en?t=0716`);
-  //   fetch(`https://ws.kora-api.top/api/matche/${id}/en?t=${moment.format("YYYY-MM-DD h:i")}`)
-  //     .then((res) => res.json())
-  //     .then((data) => setMatchData(data));
-  // };
-  //telegram bot
-  // useEffect(() => {
-  //   fetch(`http://localhost:5000/getUpdates`).then((res) => res.json().then((json) => setTelegramData(json.result)));
-  // }, []);
-
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const recognition = new SpeechRecognition();
-
+  // Google Cast integration (script is loaded on demand; public/index.html no longer duplicates it)
   useEffect(() => {
-    const initializeCast = () => {
-      const cast = window.cast;
-      const chrome = window.chrome;
-      console.log(cast);
-      console.log("window.chrome", chrome);
-
-      const castContext = cast.framework.CastContext.getInstance();
-      castContext.setOptions({
-        receiverApplicationId: window.chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID, // Use the default media receiver or your custom receiver app ID
-        autoJoinPolicy: window.chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED,
-      });
-
-      // Add event listeners for media status changes
-      const castSession = castContext.getCurrentSession();
-      if (castSession) {
-        const mediaManager = castSession.getMediaSession();
-        if (mediaManager) {
-          mediaManager.addEventListener(cast.framework.events.EventType.MEDIA_STATUS, (event) => {
-            const mediaStatus = event.mediaStatus;
-            console.log("Media status:", mediaStatus);
-
-            if (mediaStatus.playerState === "PLAYING") {
-              console.log("Media is playing");
-              audioRef.current.play();
-            } else if (mediaStatus.playerState === "PAUSED") {
-              console.log("Media is paused");
-              audioRef.current.pause();
-            } else if (mediaStatus.playerState === "IDLE") {
-              if (mediaStatus.idleReason === "FINISHED") {
-                console.log("Media has ended");
-              } else if (mediaStatus.idleReason === "CANCELLED") {
-                console.log("Media playback was cancelled");
-              } else {
-                console.log("Media is idle");
-              }
-              audioRef.current.currentTime = mediaStatus.currentTime;
-            }
-          });
-        }
-      }
-    };
-
     window["__onGCastApiAvailable"] = (isAvailable) => {
-      if (isAvailable && window.chrome) {
-        console.log("Cast API available");
-        initializeCast();
+      if (!isAvailable || !window.chrome?.cast || !window.cast?.framework) return;
+      try {
+        const castContext = window.cast.framework.CastContext.getInstance();
+        castContext.setOptions({
+          receiverApplicationId: window.chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,
+          autoJoinPolicy: window.chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED,
+        });
+        const castSession = castContext.getCurrentSession();
+        const mediaManager = castSession?.getMediaSession?.();
+        mediaManager?.addEventListener(window.cast.framework.events.EventType.MEDIA_STATUS, (event) => {
+          const mediaStatus = event.mediaStatus;
+          const audio = audioRef.current;
+          if (!audio) return;
+          if (mediaStatus.playerState === "PLAYING") {
+            audio.play().catch(() => {});
+          } else if (mediaStatus.playerState === "PAUSED") {
+            audio.pause();
+          } else if (mediaStatus.playerState === "IDLE" && mediaStatus.idleReason === "CANCELLED") {
+            audio.currentTime = mediaStatus.currentTime || 0;
+          }
+        });
+      } catch (error) {
+        console.warn("Cast initialization failed:", error);
       }
     };
-    if (!window.cast || !window.cast.framework) {
-      const script = document.createElement("script");
-      script.src = "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1";
-      script.onload = () => {
-        if (window["__onGCastApiAvailable"]) {
-          window["__onGCastApiAvailable"](true);
-        }
-      };
-      document.body.appendChild(script);
+
+    if (!window.cast?.framework) {
+      if (!document.querySelector('script[src*="cast_sender.js"]')) {
+        const script = document.createElement("script");
+        script.src = "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1";
+        script.async = true;
+        document.body.appendChild(script);
+      }
     } else {
-      initializeCast();
+      window["__onGCastApiAvailable"](true);
     }
-  }, [window.cast, window.chrome]);
+
+    return () => {
+      delete window["__onGCastApiAvailable"];
+    };
+  }, []);
 
   const showCastDialog = () => {
-    if (!window.cast || !window.cast.framework || !window.chrome || !window.chrome.cast) {
+    if (!window.cast?.framework || !window.chrome?.cast) {
       console.error("Cast framework or chrome.cast is not available.");
       return;
     }
-
     const castContext = window.cast.framework.CastContext.getInstance();
     castContext.requestSession().then(
-      () => {
-        console.log("Cast session started successfully");
-        castMedia(); // Cast media after the session starts
-      },
-      (error) => {
-        console.error("Error starting Cast session:", error);
-      },
+      () => castMedia(),
+      (error) => console.error("Error starting Cast session:", error),
     );
   };
+
   const castMedia = useCallback(() => {
-    const cast = window.cast;
-    const castSession = cast.framework.CastContext.getInstance().getCurrentSession();
-    if (castSession) {
-      const mediaInfo = new window.chrome.cast.media.MediaInfo(playingLink, "audio/mp3");
-      // Set repeat mode to loop the current media item
-      mediaInfo.repeatMode = window.chrome.cast.media.RepeatMode.REPEAT_SINGLE;
-      // Optional: Add metadata
-      mediaInfo.metadata = new window.chrome.cast.media.MusicTrackMediaMetadata();
-      let title = SongData?.filter((ele) => ele.downloadLink === playingLink)[0]?.name;
-      console.log("title--", title);
-      mediaInfo.metadata.title = title || "Song Title";
-      mediaInfo.metadata.artist = "RAJAT MEHTA";
-      let image = SongData?.filter((ele) => ele.downloadLink === playingLink)[0]?.image;
-      console.log("image--", image);
-      mediaInfo.metadata.images = [new window.chrome.cast.Image(image)];
+    const castSession = window.cast?.framework?.CastContext?.getInstance()?.getCurrentSession();
+    if (!castSession || !window.chrome?.cast?.media) return;
 
-      const request = new window.chrome.cast.media.LoadRequest(mediaInfo);
-      castSession.loadMedia(request).then(
-        () => {
-          console.log("Media loaded successfully");
-          if (audioRef.current.src === playingLink) {
-            audioRef.current.pause();
-            audioRef.current.volume = 0; // Mute the local audio
-            // audioRef.setAttribute("disabled", "true"); // Remove default controls
-          }
-        },
-        (error) => {
-          console.error("Error loading media:", error);
-        },
-      );
-    } else {
-      console.log("No session");
-    }
-  }, [playingLink]);
+    const mediaInfo = new window.chrome.cast.media.MediaInfo(playingLink, "audio/mp3");
+    mediaInfo.repeatMode = window.chrome.cast.media.RepeatMode.REPEAT_SINGLE;
+    mediaInfo.metadata = new window.chrome.cast.media.MusicTrackMediaMetadata();
+    const currentSong = SongData.find((ele) => ele.downloadLink === playingLink);
+    mediaInfo.metadata.title = currentSong?.name || "Song Title";
+    mediaInfo.metadata.artist = "RAJAT MEHTA";
+    if (currentSong?.image) mediaInfo.metadata.images = [new window.chrome.cast.Image(currentSong.image)];
 
-  // const castSession = useCastSession();
-
-  // const castVideo = () => {
-  //   if (castSession) {
-  //     const mediaInfo = new window.chrome.cast.media.MediaInfo(playLink);
-  //     const request = new window.chrome.cast.media.LoadRequest(mediaInfo);
-  //     castSession.loadMedia(request).then(
-  //       () => {
-  //         console.log("Media loaded successfully");
-  //       },
-  //       (error) => {
-  //         console.error("Error loading media:", error);
-  //       }
-  //     );
-  //   }
-  // };
+    const request = new window.chrome.cast.media.LoadRequest(mediaInfo);
+    castSession.loadMedia(request).then(
+      () => {
+        if (audioRef.current?.src === playingLink) {
+          audioRef.current.pause();
+          audioRef.current.volume = 0;
+        }
+      },
+      (error) => console.error("Error loading media:", error),
+    );
+  }, [playingLink, SongData]);
 
   useEffect(() => {
     if (playLink && iframeRef.current) {
       iframeRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
     }
   }, [playLink]);
+
   useEffect(() => {
-    if (FootballCardSources && FootballNewref.current) {
+    if (FootballCardSources.length > 0 && FootballNewref.current) {
       setChannel(FootballCardSources[0]?.embedUrl);
       FootballNewref.current.scrollIntoView({ behavior: "smooth", block: "center" });
     }
@@ -415,814 +538,108 @@ const MoviesBox = () => {
     const frames = searchMovieFrame();
     const idx = frames.findIndex((f) => f.playLink === playLink);
     if (idx >= 0) setActiveIndex(idx);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playLink]);
 
-  // Update playLink when activeIndex changes and animate progress
+  // Update playLink when activeIndex changes
   useEffect(() => {
     const frames = searchMovieFrame();
-    if (!frames || frames.length === 0) return;
-
     const current = frames[activeIndex % frames.length];
-    if (current && current.playLink) setplayLink(current.playLink);
-    // toggleFullscreen();
-    //create anchor tag with iframe to new page having src as playLink
-
-    // reset and animate progress bar
-    setProgress(0);
-    if (progressTimerRef.current) clearTimeout(progressTimerRef.current);
-    // small timeout to allow CSS transition from 0 -> 100
-    progressTimerRef.current = setTimeout(() => setProgress(100), 50);
-
-    return () => {
-      if (progressTimerRef.current) clearTimeout(progressTimerRef.current);
-    };
+    if (current?.playLink) setplayLink(current.playLink);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIndex]);
 
-  /*
-  // Autoplay: advance slide every slideDuration
-  useEffect(() => {
-    const frames = searchMovieFrame();
-    if (!frames || frames.length === 0) return;
+  const categories = useMemo(() => {
+    const rows = Array.isArray(FootballCardData) ? FootballCardData : [];
+    return [...new Set(rows.map((item) => item?.category).filter(Boolean))];
+  }, [FootballCardData]);
 
-    if (autoplayRef.current) clearInterval(autoplayRef.current);
-    autoplayRef.current = setInterval(() => {
-      setActiveIndex((prev) => {
-        const next = (prev + 1) % frames.length;
-        return next;
-      });
-    }, slideDuration);
-
-    return () => {
-      if (autoplayRef.current) clearInterval(autoplayRef.current);
-    };
-  }, [movieFrame, searchFrame]);
-  */
-  // const fetchFootballSources = async (sources) => {
-  //   const finalData = [];
-  //   for (let i = 0; i < sources.length; i++) {
-  //     const response = await fetch(`https://streamed.pk/api/stream/${sources[i].source}/${sources[i].id}`);
-  //     const data = await response.json();
-  //     finalData.push(data);
-  //   }
-  //   // console.log("finalData", finalData);
-  //   const FD = finalData.flat(Infinity);
-  //   // console.log("FD", FD);
-  //   setFootballCardSources(FD);
-  //   setChannel("");
-  //   console.log("FootballCardSources", data);
-  // };
-
-  // Group by category (whatever the API returns)
-  const groupByCategory = (items) =>
-    (items ?? []).reduce((acc, ele) => {
-      const cat = ele?.category || "uncategorized";
-      (acc[cat] ||= []).push(ele);
-      return acc;
-    }, {});
-
-  const grouped = groupByCategory(FootballCardData);
-  console.log("grouped", grouped);
-  const categories = FootballCardData.filter((item, index, self) => {
-    return index === self.findIndex((t) => t.category === item.category);
-  }).map((item) => item.category);
-  console.log("categories", categories);
-
-  function toggleFullscreen() {
-    const iframe = document.getElementById("myIframe");
-
-    if (document.fullscreenElement) {
-      // If already in fullscreen, exit fullscreen
-      document.exitFullscreen();
-      iframe.classList.remove("fullscreen-iframe"); // Remove fullscreen styling
-    } else {
-      // If not in fullscreen, request fullscreen for the iframe
-      if (iframe.requestFullscreen) {
-        iframe.requestFullscreen();
-      } else if (iframe.mozRequestFullScreen) {
-        /* Firefox */
-        iframe.mozRequestFullScreen();
-      } else if (iframe.webkitRequestFullscreen) {
-        /* Chrome, Safari & Opera */
-        iframe.webkitRequestFullscreen();
-      } else if (iframe.msRequestFullscreen) {
-        /* IE/Edge */
-        iframe.msRequestFullscreen();
-      }
-      // iframe.classList.add("fullscreen-iframe"); // Apply fullscreen styling
-    }
-  }
-  const channelNumberArray = [885, 886, 887];
-  const liveTVChannel = async (channelNumber) => {
-    // const response = await fetch(`https://ondemand.st/papi/tv/resolve/${channelNumber}`);
-    // const data = await response.json();
-    // const streamingLink = `https://ondemand.st${data.stream}`;
-    // return streamingLink;
-    // return `https://ondemand.st/embed/?id=${channelNumber}`;
-    return `https://ondemand.st/embed/channel/?id=${channelNumber}`;
-  };
-  const channelNumberArrayESPN = [44, 45];
-  const liveTVChannelESPN = async (channelNumber) => {
-    // const response = await fetch(`https://ondemand.st/papi/tv/resolve/${channelNumber}`);
-    // const data = await response.json();
-    // const streamingLink = `https://ondemand.st${data.stream}`;
-    // return streamingLink;
-    // return `https://ondemand.st/embed/?id=${channelNumber}`;
-    return `https://ondemand.st/embed/channel/?id=${channelNumber}`;
-  };
-  const channelNumberArrayHBO = [
-    { channelNumber: 690, name: "HBO Comedy" },
-    { channelNumber: 691, name: "HBO Family" },
-    { channelNumber: 692, name: "HBO Latino" },
-    { channelNumber: 693, name: "HBO Signature" },
-    { channelNumber: 321, name: "HBO 1" },
-    { channelNumber: 694, name: "HBO Zone" },
-    { channelNumber: 689, name: "HBO 2" },
-  ];
-  const liveTVChannelHBO = async (channelNumber) => {
-    // const response = await fetch(`https://ondemand.st/papi/tv/resolve/${channelNumber}`);
-    // const data = await response.json();
-    // const streamingLink = `https://ondemand.st${data.stream}`;
-    return `https://ondemand.st/embed/channel/?id=${channelNumber}`;
-    // return `https://ondemand.st/embed/?id=${channelNumber}`;
-  };
-  const channelNumberArrayWWE = [{ channelNumber: 376, name: "WWE" }];
-  const liveTVChannelWWE = async (channelNumber) => {
-    // const response = await fetch(`https://ondemand.st/papi/tv/resolve/${channelNumber}`);
-    // console.log("WWE Channel Response:", response);
-    // const data = await response.json();
-    // console.log("WWE Channel Data:", data);
-    // const streamingLink = `https://ondemand.st${data.stream}`;
-    // return `https://ondemand.st/embed/?id=${channelNumber}`;
-    return `https://ondemand.st/embed/channel/?id=${channelNumber}`;
-    // return `https://ondemand.st/player/hls/?v=300&resolve=${channelNumber}&name=${encodeURIComponent("MTV USA")}`;
-  };
-  //ondemand.st/player/hls/?v=300&resolve=
-  const channelNumberArrayBBC = [
-    { channelNumber: 305, name: "BBC AMerica" },
-    { channelNumber: 306, name: "BBC" },
-    { channelNumber: 307, name: "BBC Sport" },
-    { channelNumber: 308, name: "BBC News" },
-    { channelNumber: 309, name: "BBC World" },
-    { channelNumber: 310, name: "BBC One" },
-  ];
-  const liveTVChannelBBC = async (channelNumber) => {
-    // const response = await fetch(`https://ondemand.st/papi/tv/resolve/${channelNumber}`);
-    // console.log("WWE Channel Response:", response);
-    // const data = await response.json();
-    // console.log("WWE Channel Data:", data);
-    // const streamingLink = `https://ondemand.st${data.stream}`;
-    // return `https://ondemand.st/embed/?id=${channelNumber}`;
-    return `https://ondemand.st/embed/channel/?id=${channelNumber}`;
-    // return `https://ondemand.st/player/hls/?v=300&resolve=${channelNumber}&name=${encodeURIComponent("MTV USA")}`;
-  };
-  const TVSeriesData = [
-    {
-      id: 215072,
-      name: "A Shop for killers",
-      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/7yUY1HUyQuybbvkAAhLzQ7x1l9g.jpg",
-      seriesData: [
-        { season: 1, episodes: 8 },
-        { season: 2, episodes: 8 },
-      ],
-    },
-    {
-      id: 158282,
-      name: "Lock UPP",
-      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/hRMpjPcg3P4wsdCl61KNXum1Itf.jpg",
-      seriesData: [
-        { season: 1, episodes: 71 },
-        { season: 2, episodes: 10 },
-      ],
-    },
-    {
-      id: 326367,
-      name: "Alliance",
-      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/t9Og3WjlXcptadBFhLFJL3cSMDy.jpg",
-      seriesData: [{ season: 1, episodes: 8 }],
-    },
-
-    {
-      id: 240983,
-      name: "Sapne vs Everyone",
-      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/ajBMZ9JNpfrecj4xpZz49tCONBm.jpg",
-      seriesData: [
-        { season: 1, episodes: 5 },
-        { season: 2, episodes: 5 },
-      ],
-    },
-    {
-      id: 247769,
-      name: "Kapil Sharma",
-
-      img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRMl3eP7UPS03MX_lRpn0XqWIVR0hizM1nEFg&s",
-      seriesData: [
-        { season: 1, episodes: 13 },
-        { season: 2, episodes: 13 },
-        { season: 3, episodes: 14 },
-        { season: 4, episodes: 13 },
-      ],
-    },
-    {
-      id: 94997,
-      name: "House of the Dragon",
-      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/7V0Ebks0GgpKvQ7QbLAIdX5dos4.jpg",
-      seriesData: [
-        { season: 1, episodes: 10 },
-        { season: 2, episodes: 8 },
-        { season: 3, episode: 1 },
-      ],
-    },
-    {
-      id: 220102,
-      name: "Spider Noir",
-
-      img: "https://m.media-amazon.com/images/S/pv-target-images/68a476ef999551fb0e7053dcf4e8da0dd4d528557a2ef6b8b1dfc955eb258bd3.png",
-      seriesData: [{ season: 1, episodes: 8 }],
-    },
-    {
-      id: 273240,
-      name: "Off Campus",
-
-      img: "https://m.media-amazon.com/images/S/pv-target-images/f19c7e550a4c984dd0fed38014bc6baefc59c09e4c342b6d390851a4ea70da85.png",
-      seriesData: [{ season: 1, episodes: 8 }],
-    },
-    {
-      id: 60574,
-      name: "The Peaky Blinders",
-
-      img: "https://m.media-amazon.com/images/S/pv-target-images/f7ffc4ffa21f3ae373bacf9502771bf724f2503b177e415d8aacc56d6ca05970.jpg",
-      seriesData: [
-        { season: 1, episodes: 6 },
-        { season: 2, episodes: 6 },
-        { season: 3, episodes: 6 },
-        { season: 4, episodes: 6 },
-        { season: 5, episodes: 6 },
-        { season: 6, episodes: 6 },
-      ],
-    },
-
-    {
-      id: 90966,
-      name: "Gullak",
-
-      img: "https://image.tmdb.org/t/p/original/47fUYgqURqbp0aT65CJdmOKHyJj.jpg",
-      seriesData: [
-        { season: 1, episodes: 5 },
-        { season: 2, episodes: 5 },
-        { season: 3, episodes: 5 },
-        { season: 4, episodes: 5 },
-        { season: 5, episodes: 7 },
-      ],
-    },
-    {
-      id: 96421,
-      name: "Hostel Daze ",
-
-      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/5GZQ9BWhCifOe82PngY1xgqVEuG.jpg",
-      seriesData: [
-        { season: 1, episodes: 5 },
-        { season: 2, episodes: 4 },
-        { season: 3, episodes: 6 },
-        { season: 4, episodes: 6 },
-      ],
-    },
-  ];
-  const MoviesData = [
-    {
-      id: 969681,
-      name: "Spiderman Brand New Day",
-      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/iPOn6DinuVyLY17YM9mKuPofV08.jpg",
-    },
-    {
-      id: 1081003,
-      name: "SuperGirl",
-      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/1QCWdqzTfh2x9UylVpspIU6QTuM.jpg",
-    },
-    {
-      id: 1368337,
-      name: "Odyssey",
-      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/5rhTDKUhPYvpdQIijFIs5VoWsON.jpg",
-    },
-    {
-      id: 1315772,
-      name: "Minions Monsters",
-      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/nz7i42yhLIJ4ve9JKgM6NthoLHO.jpg",
-    },
-    {
-      id: 1475803,
-      name: "Governor",
-      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/cdWfUYREo8RXkPxnZLvuG08QJrP.jpg",
-    },
-    {
-      id: 1351908,
-      name: "BAharat Bahgya Vidhata",
-      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/tf5lLrrikOswHKHpzW0UiHycJEx.jpg",
-    },
-    {
-      id: 1308553,
-      name: "Hai Jawani Toh IShq hona h",
-      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/vmlJvz6qVzYgei2V74GvnmcuQfW.jpg",
-    },
-    {
-      id: 931285,
-      name: "Mortal Kombat",
-      img: "https://image.tmdb.org/t/p/original/mUExj4VneG3S0Ysufxnj9JPZEHQ.jpg",
-    },
-    {
-      id: 936075,
-      name: "Michael",
-      img: "https://image.tmdb.org/t/p/original/5HgVwIzug5iCoprtj4ZSvcHjjI1.jpg",
-    },
-    {
-      id: 687163,
-      name: "Project Hail Mary",
-      img: "https://image.tmdb.org/t/p/original/kutdTXxqWJ7KYmnll8nSrtWWsCR.jpg",
-    },
-    {
-      id: 1439930,
-      name: "The Punisher",
-      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/qQclTgLMDvGBuUBFGHRipxkEwWR.jpg",
-    },
-    {
-      id: 1628448,
-      name: "Maa Behen",
-      img: "https://media.themoviedb.org/t/p/w116_and_h174_face/dpQIeEunpgj0C4rngb6OFb4zSd1.jpg",
-    },
-    {
-      id: 1239134,
-      name: "Bhoot Bangla",
-      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/79RBp8afL4u4z3nVGR78z6eIvBB.jpg",
-    },
-    {
-      id: 1320660,
-      name: "Pati Patni Aur Woh Do",
-      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/x0RUPvba4JlCCkyyEZGlQFIFVuF.jpg",
-    },
-    {
-      id: 1628367,
-      name: "Kartavya",
-      img: "https://media.themoviedb.org/t/p/w600_and_h900_face/2I689w0K02r5oXawo08W8yNYIzx.jpg",
-    },
-  ];
-  const [key, setKey] = useState("Source_1");
-  const [searchMovieSource, setSearchMovieSource] = useState("");
-  const [searchTVSeriesSource, setSearchTVSeriesSource] = useState("");
-  const onSearchMovieSourceChange = (value) => {
-    setSearchMovieSource(value);
-  };
-  const onSearchTVSeriesSourceChange = (value) => {
-    setSearchTVSeriesSource(value);
-  };
-  const MoviesDataFiltered = () => {
-    if (!searchMovieSource?.trim()) return MoviesData || [];
-
-    const searchMovie = searchMovieSource.toLowerCase().trim();
-    // filter by searchMovieSource, then skip the 0th index from the resulting array
-    let newData = MoviesData?.filter((ele) => ele.name.toLowerCase().includes(searchMovie));
-    if (!newData) return [];
-    return newData;
-  };
-  const TVSeriesDataFiltered = () => {
-    if (!searchTVSeriesSource?.trim()) return TVSeriesData || [];
-
-    const searchMovie = searchTVSeriesSource.toLowerCase().trim();
-    // filter by searchTVSeriesSource, then skip the 0th index from the resulting array
-    let newData = TVSeriesData?.filter((ele) => ele.name.toLowerCase().includes(searchMovie));
-    if (!newData) return [];
-    return newData;
-  };
-  const [seriesObject, setSeriesObject] = useState({});
-  const sourceItems = [
-    {
-      key: "Source_1",
-      label: "Source 1",
-      children: (
-        <>
-          <h2>Series Source 1 </h2>
-
-          <input
-            onChange={(e) => {
-              onSearchTVSeriesSourceChange(e.target.value);
-            }}
-            value={searchTVSeriesSource}
-            placeholder="Search TV Series"
-            className="search"
-          />
-          <div className="netflixRow">
-            <div className="rowPoster">
-              {TVSeriesDataFiltered().map((ele, i) => (
-                <button
-                  key={ele.id + i}
-                  className="downloadButtonSeries"
-                  onClick={() => {
-                    setNewContentSrc(`https://vidcore.net/tv/${ele.id}/${ele.seriesData[0].season}/1?hideServer=true`);
-                    setSeriesObject(ele);
-                    NewContentRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-                    logEvent(analytics, `${user.displayName}-${ele.name}`, {
-                      user: user?.displayName || "guest",
-                      timestamp: moment().format("YYYY-MM-DD HH:mm:ss"),
-                      category: "movie/tv",
-                    });
-                  }}
-                >
-                  <img src={ele.img} alt={ele.name} />
-                  <div className="posterTitle">{ele.name}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-          <h2>Movies Source 1</h2>
-
-          <input
-            onChange={(e) => {
-              onSearchMovieSourceChange(e.target.value);
-            }}
-            value={searchMovieSource}
-            placeholder="Search Movie"
-            className="search"
-          />
-          <div className="netflixRow">
-            <div className="rowPoster">
-              {MoviesDataFiltered().map((ele, i) => (
-                <button
-                  key={ele.id + i}
-                  className="downloadButtonSeries"
-                  onClick={() => {
-                    setNewContentSrc(`https://vidcore.net/movie/${ele.id}?hideServer=true`);
-                    setSeriesObject({});
-                    NewContentRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-                    logEvent(analytics, `${user.displayName}-${ele.name}`, {
-                      user: user?.displayName || "guest",
-                      timestamp: moment().format("YYYY-MM-DD HH:mm:ss"),
-                      category: "movie/tv",
-                    });
-                  }}
-                >
-                  <img src={ele.img} alt={ele.name} />
-                  <div className="posterTitle">{ele.name}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-        </>
-      ),
-    },
-    {
-      key: "Source_2",
-      label: "Source 2",
-      children: (
-        <>
-          <h2>Series Source 2</h2>
-          <input
-            onChange={(e) => {
-              onSearchTVSeriesSourceChange(e.target.value);
-            }}
-            value={searchTVSeriesSource}
-            placeholder="Search TV Series"
-            className="search"
-          />
-          <div className="netflixRow">
-            <div className="rowPoster">
-              {TVSeriesDataFiltered().map((ele, i) => (
-                <button
-                  key={ele.id + i}
-                  className="downloadButtonSeries"
-                  onClick={() => {
-                    setNewContentSrc(`https://web.nxsha.app/embed/tv/${ele.id}/${ele.seriesData[0].season}/1`);
-                    setSeriesObject(ele);
-                    NewContentRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-                    logEvent(analytics, `${user.displayName}-${ele.name}`, {
-                      user: user?.displayName || "guest",
-                      timestamp: moment().format("YYYY-MM-DD HH:mm:ss"),
-                      category: "movie/tv",
-                    });
-                  }}
-                >
-                  <img src={ele.img} alt={ele.name} />
-                  <div className="posterTitle">{ele.name}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-          <h2>Movies Source 2</h2>
-          <input
-            onChange={(e) => {
-              onSearchMovieSourceChange(e.target.value);
-              setSeriesObject({});
-            }}
-            value={searchMovieSource}
-            placeholder="Search Movie"
-            className="search"
-          />
-          <div className="netflixRow">
-            <div className="rowPoster">
-              {MoviesDataFiltered().map((ele, i) => (
-                <button
-                  key={ele.id + i}
-                  className="downloadButtonSeries"
-                  onClick={() => {
-                    setNewContentSrc(`https://web.nxsha.app/embed/movie/${ele.id}`);
-                    NewContentRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-                    logEvent(analytics, `${user.displayName}-${ele.name}`, {
-                      user: user?.displayName || "guest",
-                      timestamp: moment().format("YYYY-MM-DD HH:mm:ss"),
-                      category: "movie/tv",
-                    });
-                  }}
-                >
-                  <img src={ele.img} alt={ele.name} />
-                  <div className="posterTitle">{ele.name}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-        </>
-      ),
-    },
-
-    {
-      key: "Source_3",
-      label: "Source 3",
-      children: (
-        <>
-          <h2>Series Source 3</h2>
-
-          <input
-            onChange={(e) => {
-              onSearchTVSeriesSourceChange(e.target.value);
-            }}
-            value={searchTVSeriesSource}
-            placeholder="Search TV Series"
-            className="search"
-          />
-          <div className="netflixRow">
-            <div className="rowPoster">
-              {TVSeriesDataFiltered().map((ele, i) => (
-                <button
-                  key={ele.id + i}
-                  className="downloadButtonSeries"
-                  onClick={() => {
-                    setNewContentSrc(`https://www.vidking.net/embed/tv/${ele.id}/${ele.seriesData[0].season}/1`);
-                    setSeriesObject(ele);
-                    NewContentRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-                    logEvent(analytics, `${user.displayName}-${ele.name}`, {
-                      user: user?.displayName || "guest",
-                      timestamp: moment().format("YYYY-MM-DD HH:mm:ss"),
-                      category: "movie/tv",
-                    });
-                  }}
-                >
-                  <img src={ele.img} alt={ele.name} />
-                  <div className="posterTitle">{ele.name}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-          <h2>Movies Source 3</h2>
-
-          <input
-            onChange={(e) => {
-              onSearchMovieSourceChange(e.target.value);
-            }}
-            value={searchMovieSource}
-            placeholder="Search Movie"
-            className="search"
-          />
-          <div className="netflixRow">
-            <div className="rowPoster">
-              {MoviesDataFiltered().map((ele, i) => (
-                <button
-                  key={ele.id + i}
-                  className="downloadButtonSeries"
-                  onClick={() => {
-                    setNewContentSrc(`https://www.vidking.net/embed/movie/${ele.id}`);
-                    setSeriesObject({});
-                    NewContentRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-                    logEvent(analytics, `${user.displayName}-${ele.name}`, {
-                      user: user?.displayName || "guest",
-                      timestamp: moment().format("YYYY-MM-DD HH:mm:ss"),
-                      category: "movie/tv",
-                    });
-                  }}
-                >
-                  <img src={ele.img} alt={ele.name} />
-                  <div className="posterTitle">{ele.name}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-        </>
-      ),
-    },
-    {
-      key: "Source_4",
-      label: "Source 4",
-      children: (
-        <>
-          <h2>Series Source 4</h2>
-
-          <input
-            onChange={(e) => {
-              onSearchTVSeriesSourceChange(e.target.value);
-            }}
-            value={searchTVSeriesSource}
-            placeholder="Search TV Series"
-            className="search"
-          />
-          <div className="netflixRow">
-            <div className="rowPoster">
-              {TVSeriesDataFiltered().map((ele, i) => (
-                <button
-                  key={ele.id + i}
-                  className="downloadButtonSeries"
-                  onClick={() => {
-                    setNewContentSrc(`https://player.vidplus.to/embed/tv/${ele.id}/${ele.seriesData[0].season}/1`);
-                    setSeriesObject(ele);
-                    NewContentRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-                    logEvent(analytics, `${user.displayName}-${ele.name}`, {
-                      user: user?.displayName || "guest",
-                      timestamp: moment().format("YYYY-MM-DD HH:mm:ss"),
-                      category: "movie/tv",
-                    });
-                  }}
-                >
-                  <img src={ele.img} alt={ele.name} />
-                  <div className="posterTitle">{ele.name}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-          <h2>Movies Source 4</h2>
-
-          <input
-            onChange={(e) => {
-              onSearchMovieSourceChange(e.target.value);
-            }}
-            value={searchMovieSource}
-            placeholder="Search Movie"
-            className="search"
-          />
-          <div className="netflixRow">
-            <div className="rowPoster">
-              {MoviesDataFiltered().map((ele, i) => (
-                <button
-                  key={ele.id + i}
-                  className="downloadButtonSeries"
-                  onClick={() => {
-                    setNewContentSrc(`https://player.vidplus.to/embed/movie/${ele.id}`);
-                    setSeriesObject({});
-                    NewContentRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-                    logEvent(analytics, `${user.displayName}-${ele.name}`, {
-                      user: user?.displayName || "guest",
-                      timestamp: moment().format("YYYY-MM-DD HH:mm:ss"),
-                      category: "movie/tv",
-                    });
-                  }}
-                >
-                  <img src={ele.img} alt={ele.name} />
-                  <div className="posterTitle">{ele.name}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-        </>
-      ),
-    },
-    {
-      key: "Source_5",
-      label: "Source 5",
-      children: (
-        <>
-          <h2>Series Source 5</h2>
-
-          <input
-            onChange={(e) => {
-              onSearchTVSeriesSourceChange(e.target.value);
-            }}
-            value={searchTVSeriesSource}
-            placeholder="Search TV Series"
-            className="search"
-          />
-          <div className="netflixRow">
-            <div className="rowPoster">
-              {TVSeriesDataFiltered().map((ele, i) => (
-                <button
-                  key={ele.id + i}
-                  className="downloadButtonSeries"
-                  onClick={() => {
-                    setNewContentSrc(
-                      `https://streambox-scrapper.vercel.app/stream/series/${ele.id}/${ele.seriesData[0].season}/1`,
-                    );
-                    setSeriesObject(ele);
-                    NewContentRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-                    logEvent(analytics, `${user.displayName}-${ele.name}`, {
-                      user: user?.displayName || "guest",
-                      timestamp: moment().format("YYYY-MM-DD HH:mm:ss"),
-                      category: "movie/tv",
-                    });
-                  }}
-                >
-                  <img src={ele.img} alt={ele.name} />
-                  <div className="posterTitle">{ele.name}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-          <h2>Movies Source 5</h2>
-
-          <input
-            onChange={(e) => {
-              onSearchMovieSourceChange(e.target.value);
-            }}
-            value={searchMovieSource}
-            placeholder="Search Movie"
-            className="search"
-          />
-          <div className="netflixRow">
-            <div className="rowPoster">
-              {MoviesDataFiltered().map((ele, i) => (
-                <button
-                  key={ele.id + i}
-                  className="downloadButtonSeries"
-                  onClick={() => {
-                    setNewContentSrc(`https://streambox-scrapper.vercel.app/stream/movie/${ele.id}`);
-                    setSeriesObject({});
-                    NewContentRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-                    logEvent(analytics, `${user.displayName}-${ele.name}`, {
-                      user: user?.displayName || "guest",
-                      timestamp: moment().format("YYYY-MM-DD HH:mm:ss"),
-                      category: "movie/tv",
-                    });
-                  }}
-                >
-                  <img src={ele.img} alt={ele.name} />
-                  <div className="posterTitle">{ele.name}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-        </>
-      ),
-    },
-  ];
-  const onSourceChange = (key) => {
-    setKey(key);
-  };
-  // useEffect(() => {
-  //   if (key) {
-  //     setNewContentSrc((prev) => prev);
-  //     setSeriesObject((prev) => ({ ...prev }));
-  //   }
-  // }, [key]);
-
-  const [footballSource2, setFootballSource2] = useState("");
-  const [liveTvSource1, setliveTVSource1] = useState("");
-  const [liveTvSource2, setliveTVSource2] = useState("");
   const fetchLiveTvSource2 = async (ele) => {
     try {
-      const res = await fetch(`https://in4.vlive.in/drm.php?id=${ele}`);
+      const res = await fetch(`https://in4.vlive.in/drm.php?id=${encodeURIComponent(ele)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      if (data && data.url && data.clearkey) {
-        const url = data.url; // Use 'url' from the response
-        const Clearkey = data.clearkey; // Use 'clearkey' from the response
-
-        // Update the iframe source
-        // const randomId = Math.random(); // This line is not needed
-        // Use 'url' (which you defined above) as the 'manifest' value
-        const iframeSrc = `https://vlive.pages.dev/pl.html?manifest=${encodeURIComponent(url)}&keyid=${Clearkey.split(":")[0]}&key=${Clearkey.split(":")[1]}`;
-        console.log("iframeSRC", iframeSrc);
-        window.open(iframeSrc, "_blank");
-        // setliveTVSource2(iframeSrc);
+      if (data?.url && typeof data.clearkey === "string" && data.clearkey.includes(":")) {
+        const [keyid, key] = data.clearkey.split(":");
+        const iframeSrc = `https://vlive.pages.dev/pl.html?manifest=${encodeURIComponent(data.url)}&keyid=${encodeURIComponent(keyid)}&key=${encodeURIComponent(key)}`;
+        window.open(iframeSrc, "_blank", "noopener,noreferrer");
       }
     } catch (err) {
+      console.warn("Live TV source unavailable:", err);
       toast.error("Not Available For Now");
     }
   };
-  return (
-    <div className="MovieContainer">
-      {/* <HowToDownload /> */}
-      <UserCount />
-      <div
-        style={{
-          fontSize: "1.5rem",
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          gap: "0.5rem",
-          flexWrap: "wrap",
-          // flexDirection: "column",
-        }}
-      >
-        <p>Request your favorite Movies , Tv Series , Songs on</p>
 
-        <a href="https://t.me/+1wEy8JHlLuIyNDll" target="_blank" rel="noopener noreferrer">
+  const filteredTVSeries = useMemo(() => {
+    const term = searchTVSeriesSource.toLowerCase().trim();
+    return term ? TVSeriesData.filter((ele) => ele.name.toLowerCase().includes(term)) : TVSeriesData;
+  }, [searchTVSeriesSource]);
+
+  const filteredMovies = useMemo(() => {
+    const term = searchMovieSource.toLowerCase().trim();
+    return term ? MoviesData.filter((ele) => ele.name.toLowerCase().includes(term)) : MoviesData;
+  }, [searchMovieSource]);
+
+  const handleSelectSeries = useCallback(
+    (config, ele) => {
+      setNewContentSrc(config.tv(ele.id, ele.seriesData[0]?.season ?? 1, 1));
+      setSeriesObject(ele);
+      NewContentRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      logContentEvent("content_select", ele.name, "movie/tv");
+    },
+    [logContentEvent],
+  );
+
+  const handleSelectMovie = useCallback(
+    (config, ele) => {
+      setNewContentSrc(config.movie(ele.id));
+      setSeriesObject({});
+      NewContentRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      logContentEvent("content_select", ele.name, "movie/tv");
+    },
+    [logContentEvent],
+  );
+
+  const sourceItems = useMemo(
+    () =>
+      SOURCE_CONFIG.map((config) => ({
+        key: config.key,
+        label: config.label,
+        children: (
+          <SourcePanel
+            config={config}
+            searchTVSeriesSource={searchTVSeriesSource}
+            onSearchTVSeriesSourceChange={onSearchTVSeriesSourceChange}
+            searchMovieSource={searchMovieSource}
+            onSearchMovieSourceChange={onSearchMovieSourceChange}
+            seriesList={filteredTVSeries}
+            moviesList={filteredMovies}
+            onSelectSeries={handleSelectSeries}
+            onSelectMovie={handleSelectMovie}
+          />
+        ),
+      })),
+    [searchTVSeriesSource, searchMovieSource, filteredTVSeries, filteredMovies, handleSelectSeries, handleSelectMovie],
+  );
+
+  return (
+    <div className="MovieContainer" ref={containerRef}>
+      <UserCount />
+      <div className="social-bar">
+        <p>Request your favorite Movies, TV Series &amp; Songs on</p>
+        <a
+          className="social-link"
+          href="https://t.me/+1wEy8JHlLuIyNDll"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Telegram"
+        >
           <svg
             width="50px"
             height="50px"
             viewBox="0 0 256 256"
             version="1.1"
             xmlns="http://www.w3.org/2000/svg"
-            // xmlns:xlink="http://www.w3.org/1999/xlink"
             preserveAspectRatio="xMidYMid"
           >
             <g>
@@ -1245,19 +662,24 @@ const MoviesBox = () => {
             </g>
           </svg>
         </a>
-        <a href="https://whatsapp.com/channel/0029VaoNQcz3WHTPgUWQ5V39">
+        <a
+          className="social-link"
+          href="https://whatsapp.com/channel/0029VaoNQcz3WHTPgUWQ5V39"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="WhatsApp"
+        >
           <svg
             width="50px"
             height="50px"
             viewBox="-1.5 0 259 259"
             version="1.1"
             xmlns="http://www.w3.org/2000/svg"
-            // xmlns:xlink="http://www.w3.org/1999/xlink"
             preserveAspectRatio="xMidYMid"
           >
             <g>
               <path
-                d="M67.6631045,221.823373 L71.8484512,223.916047 C89.2873956,234.379413 108.819013,239.262318 128.350631,239.262318 L128.350631,239.262318 C189.735716,239.262318 239.959876,189.038158 239.959876,127.653073 C239.959876,98.3556467 228.101393,69.7557778 207.17466,48.8290445 C186.247927,27.9023111 158.345616,16.0438289 128.350631,16.0438289 C66.9655467,16.0438289 16.7413867,66.2679889 17.4389445,128.350631 C17.4389445,149.277365 23.7169645,169.50654 34.1803311,186.945485 L36.9705622,191.130831 L25.8096378,232.28674 L67.6631045,221.823373 Z"
+                d="M67.6631045,221.823373 L71.8484512,223.916047 C89.2873956,234.379413 108.819013,239.262318 128.350631,239.262318 C189.735716,239.262318 239.959876,189.038158 239.959876,127.653073 C239.959876,98.3556467 228.101393,69.7557778 207.17466,48.8290445 C186.247927,27.9023111 158.345616,16.0438289 128.350631,16.0438289 C66.9655467,16.0438289 16.7413867,66.2679889 17.4389445,128.350631 C17.4389445,149.277365 23.7169645,169.50654 34.1803311,186.945485 L36.9705622,191.130831 L25.8096378,232.28674 L67.6631045,221.823373 Z"
                 fill="#00E676"
               ></path>
               <path
@@ -1268,496 +690,325 @@ const MoviesBox = () => {
           </svg>
         </a>
       </div>
-      <div>
-        <p>{/* <Link to="/Movies">New Movies Section in Progress</Link> */}</p>
-      </div>
-      <div
-        // style={{ fontSize: "1.5rem" }}
-        className="netflix-heading"
-      >
-        Songs
-      </div>
-      <div style={{ fontsize: "2rem" }}>Control music from Lockscreen </div>
-      <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "1rem", width: "100%" }}>
-        <input
-          onChange={(e) => {
-            onChangeSearchSong(e.target.value);
-          }}
-          value={searchSong}
-          placeholder="Search Song Name"
-          className="search"
-        />
-        <span style={{ fontSize: "2rem", cursor: "pointer" }}></span>
-      </div>
-      <div
-        // className="MovieList"
-        style={{ display: "flex", overflowX: "scroll", gap: "1rem", width: "100%", overflowY: "hidden" }}
-        ref={Songref}
-      >
-        {searchSongs(SongData)?.map((ele, i) => (
-          <SongCard
-            photo={ele.image}
-            link={ele.downloadLink}
-            name={ele.name}
-            key={ele.name + i}
-            setSongPlayLink={setSongPlayLink}
-            setNowPlaying={setNowPlaying}
-            currentAudio={audioRef.current.src}
-            user={user}
+
+      <div className="glass-section">
+        <div className="eyebrow">Soundtrack</div>
+        <div className="netflix-heading">Songs</div>
+        <div className="subtle-note glow-text" style={{ fontSize: "1.25rem" }}>
+          Control music from your lockscreen
+        </div>
+        <div className="search-bar">
+          <input
+            onChange={(e) => onChangeSearchSong(e.target.value)}
+            value={searchSong}
+            placeholder="Search Song Name"
+            className="search"
           />
-        ))}
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: "1rem", justifyContent: "center", alignItems: "center" }}>
-        <div>{nowPlaying}</div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", justifyContent: "center", alignItems: "center" }}>
-          <audio ref={audioRef} controls loop preload="none" src={playingLink} playsinline webkit-playsinline />
-          <button className="downloadButton" onClick={showCastDialog}>
-            Play on TV (Android/PC)
-          </button>
-          {/* <a href={playingLink} download style={{ fontSize: "2rem" }} title="Download">
-            <MdOutlineDownloading />
-          </a> */}
+        </div>
+        <div className="media-row" ref={Songref}>
+          {searchSongs().map((ele, i) => (
+            <SongCard
+              photo={ele.image}
+              link={ele.downloadLink}
+              name={ele.name}
+              key={`${ele.name}-${i}`}
+              setSongPlayLink={setSongPlayLink}
+              setNowPlaying={setNowPlaying}
+            />
+          ))}
+        </div>
+        <div className="now-playing-dock">
+          <div className="now-playing-title">{nowPlaying || "Nothing playing yet"}</div>
+          <div className="audio-controls">
+            <audio ref={audioRef} controls loop preload="none" src={playingLink} playsInline />
+            <button type="button" className="downloadButton" onClick={showCastDialog}>
+              Play on TV (Android/PC)
+            </button>
+          </div>
         </div>
       </div>
-      {/* <h1>New Music Player in Progress</h1>
-      <MusicPlayer songs={SongData} /> */}
-      <div
-        // style={{ fontSize: "1.5rem" }}
-        className="netflix-heading"
-      >
-        Live Stream Movies / TV Series
-      </div>
-      <div style={{ fontSize: "1.2rem" }}>USE AD BLOCKER / CLOSE ADS TO WATCH MOVIE</div>
-      <div style={{ width: "100%" }}>
-        <iframe
-          className="iframe"
-          ref={iframeRef}
-          src={playLink}
-          allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen ; download"
-          allowFullScreen
-          allowfullscreen="true"
-          id="myIframe"
-          // target="_blank"
-        />
-      </div>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          gap: "1rem",
-          width: "100%",
-        }}
-      >
-        <input
-          onChange={(e) => {
-            onChangeSearchFrame(e.target.value);
-          }}
-          value={searchFrame}
-          placeholder="Search Movie/Tv Series"
-          className="search"
-        />
-      </div>
-      <>
-        {/* Movie Cards - Horizontal Scroll */}
-        <div
-          style={{
-            display: "flex",
-            overflowX: "auto",
-            gap: "1rem",
-            width: "100%",
-            padding: "1rem 1rem",
-            scrollBehavior: "smooth",
-          }}
-          ref={playref}
-        >
+
+      <div className="glass-section">
+        <div className="eyebrow">Cinema</div>
+        <div className="netflix-heading">Live Stream Movies / TV Series</div>
+        <div className="subtle-note">Use an ad blocker / close ads to watch</div>
+        {/* <div className="section-frame">
+          <iframe
+            className="iframe"
+            ref={iframeRef}
+            src={playLink}
+            title="Live stream movie or TV series"
+            allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+            allowFullScreen
+            onLoad={handleIframeLoad}
+            id="myIframe"
+          />
+        </div> */}
+        {/* <div className="search-bar">
+          <input
+            onChange={(e) => onChangeSearchFrame(e.target.value)}
+            value={searchFrame}
+            placeholder="Search Movie/Tv Series"
+            className="search"
+          />
+        </div> */}
+        {/* <div className="media-row" ref={playref}>
           {searchMovieFrame().map((ele, i) => (
             <div
-              key={ele.playLink + i}
-              style={{
-                position: "relative",
-                minWidth: "200px",
-                width: "200px",
-                height: "300px",
-                borderRadius: "1rem",
-                overflow: "hidden",
-                flexShrink: 0,
-                cursor: "pointer",
-
-                // ✅ Dynamic border/glow for active card
-                border: playLink === ele.playLink ? "3px solid #e50914" : "3px solid transparent",
-                // boxShadow:
-                //   playLink === ele.playLink
-                //     ? "0 0 0 4px #bfdbfe, 0 4px 6px -1px #3b82f6" // Glow effect
-                //     : "none",
-                boxShadow:
-                  playLink === ele.playLink
-                    ? "0 0 0 4px #fff, 0 0 0 8px #e50914" // Red-white border
-                    : "none",
-                transition: "all 0.3s ease", // Smooth animation
-                transform: playLink === ele.playLink ? "scale(1.03)" : "scale(1)",
-              }}
+              key={`${ele.playLink}-${i}`}
+              className={`poster-card ${playLink === ele.playLink ? "is-active" : ""}`}
+              role="button"
+              tabIndex={0}
               onClick={() => {
                 setActiveIndex(i);
-                logEvent(analytics, `${user.displayName}-${ele.name}`, {
-                  user: user?.displayName || "guest",
-                  timestamp: moment().format("YYYY-MM-DD HH:mm:ss"),
-                  category: "movie/tv",
-                });
+                logContentEvent("content_select", ele.name, "movie/tv");
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setActiveIndex(i);
+                  logContentEvent("content_select", ele.name, "movie/tv");
+                }
               }}
             >
-              <img
-                src={ele.image}
-                alt={ele.name}
-                loading="lazy"
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  objectFit: "cover",
-                }}
-              />
-              <div
-                style={{
-                  position: "absolute",
-                  bottom: 0,
-                  left: 0,
-                  width: "100%",
-                  backgroundColor: "rgba(0, 0, 0, 0.7)",
-                  color: "white",
-                  padding: "0.75rem 0.5rem",
-                  textAlign: "center",
-                  fontFamily: "cursive",
-                  fontWeight: "bold",
-                  fontSize: "0.95rem",
-                  // Match the outer borderRadius
-                  borderRadius: "0 0 1rem 1rem",
+              <img src={ele.image} alt={ele.name} loading="lazy" className="poster-card__img" />
+              <div className="poster-card__caption">{ele.name}</div>
+            </div>
+          ))}
+        </div> */}
+
+        <div className="section-frame">
+          <Overlay channel={NewContentSrc} />
+          {Object.keys(seriesObject).length > 0 && (
+            <div className="episode-strip">
+              {Array.isArray(seriesObject.seriesData) &&
+                seriesObject.seriesData.map((seasonData) => (
+                  <div className="season-col" key={seasonData.season}>
+                    <h3>Season {seasonData.season}</h3>
+                    {Array.from({ length: seasonData.episodes || 0 }, (_, i) => i + 1).map((episodeNumber) => (
+                      <button
+                        type="button"
+                        key={`${seasonData.season}-${episodeNumber}`}
+                        className="downloadButton"
+                        onClick={() => {
+                          const config = SOURCE_CONFIG.find((item) => item.key === key) || SOURCE_CONFIG[0];
+                          setNewContentSrc(config.tv(seriesObject.id, seasonData.season, episodeNumber));
+                          NewContentRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                          logContentEvent("episode_select", seriesObject.name, "movie/tv");
+                        }}
+                      >
+                        {`Episode ${episodeNumber}`}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+            </div>
+          )}
+          <iframe className="iframe" src={NewContentSrc} title="Selected series or movie" allowFullScreen ref={NewContentRef} />
+        </div>
+
+        <Tabs className="source-tabs" activeKey={key} items={sourceItems} onChange={setKey} centered size="large" />
+      </div>
+
+      <div className="glass-section">
+        <div className="eyebrow">Arena</div>
+        <div className="netflix-heading">Live Stream ALL SPORTS</div>
+        <div className="subtle-note">Select a channel or match to load the stream below</div>
+        <div className="chip-row" ref={FootballNewref}>
+          {FootballCardSources.length > 0 &&
+            FootballCardSources.map((ele, i) => (
+              <button
+                type="button"
+                style={{ textTransform: "uppercase" }}
+                key={`${ele.id}-${i}`}
+                className="downloadButton"
+                onClick={() => {
+                  setChannel(ele.embedUrl || liveTVChannelUrl(ele.id));
+                  footballFrameref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
                 }}
               >
                 {ele.name}
-              </div>
-            </div>
-          ))}
+              </button>
+            ))}
         </div>
-      </>
-      {/* <KapilBox Kapilref={Kapilref} kapils02={kapils02} episode={episode} setEpisode={setEpisode} /> */}
-      <div style={{ width: "100%", position: "relative" }}>
-        <Overlay channel={NewContentSrc} />
-        {/* <video style={{ minHeight: 200 }} src={channel}></video> */}
-        {Object.keys(seriesObject).length > 0 && (
-          <div style={{ display: "flex", overflowX: "scroll", gap: "1rem", width: "100%" }}>
-            {seriesObject.seriesData.map((seasonData, index) => (
-              <div key={index}>
-                <h3>Season {seasonData.season}</h3>
+        <div className="section-frame">
+          <Overlay channel={channel} />
+          <iframe
+            className="iframe"
+            src={channel}
+            title="Live sports stream"
+            allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+            allowFullScreen
+            ref={footballFrameref}
+          />
+        </div>
 
-                {Array.from({ length: seasonData.episodes }, (_, i) => i + 1).map((index) => (
-                  <button
-                    style={{ textWrap: "nowrap", textTransform: "uppercase" }}
-                    key={index}
-                    className="downloadButton"
-                    onClick={() => {
-                      if (key === "Source_1") {
-                        setNewContentSrc(
-                          `https://vidcore.net/tv/${seriesObject.id}/${seasonData.season}/${index}?hideServer=true`,
-                        );
-                        NewContentRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-                      } else if (key === "Source_2") {
-                        setNewContentSrc(`https://web.nxsha.app/embed/tv/${seriesObject.id}/${seasonData.season}/${index}`);
-                        NewContentRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-                      } else if ((key = "Source_3")) {
-                        setNewContentSrc(`https://www.vidking.net/embed/tv/${seriesObject.id}/${seasonData.season}/${index}`);
-                        NewContentRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-                      } else if ((key = "Source_4")) {
-                        setNewContentSrc(`https://player.vidplus.to/embed/tv/${seriesObject.id}/${seasonData.season}/${index}`);
-                        NewContentRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-                      } else if ((key = "Source_4")) {
-                        setNewContentSrc(`https://player.vidplus.to/embed/tv/${seriesObject.id}/${seasonData.season}/${index}`);
-                        NewContentRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-                      } else if ((key = "Source_5")) {
-                        setNewContentSrc(
-                          `https://streambox-scrapper.vercel.app/stream/series/${seriesObject.id}/${seasonData.season}/${index}`,
-                        );
-                        NewContentRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-                      }
-
-                      // footballFrameref.current.scrollIntoView({ behavior: "smooth", block: "center" });
-                    }}
-                  >
-                    {`Episode ${index}`}
-                  </button>
-                ))}
-              </div>
+        <div className="channel-group">
+          <div className="group-label">Click To Watch Live (close ads)</div>
+          <div className="group-label">Live Sony TV</div>
+          <div className="button-cluster">
+            {channelNumberArray.map((ele, i) => (
+              <button
+                type="button"
+                key={ele}
+                className="downloadButton"
+                onClick={() => {
+                  setChannel(liveTVChannelUrl(ele));
+                  footballFrameref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+              >
+                {`Sony Ten ${i + 1}`}
+              </button>
             ))}
           </div>
-        )}
+          <div className="group-label">Live ESPN TV</div>
+          <div className="button-cluster">
+            {channelNumberArrayESPN.map((ele, i) => (
+              <button
+                type="button"
+                key={ele}
+                className="downloadButton"
+                onClick={() => {
+                  setChannel(liveTVChannelUrl(ele));
+                  footballFrameref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+              >
+                {`ESPN ${i + 1}`}
+              </button>
+            ))}
+          </div>
+          <div className="group-label">Live HBO TV</div>
+          <div className="button-cluster">
+            {channelNumberArrayHBO.map((ele) => (
+              <button
+                type="button"
+                key={ele.name}
+                className="downloadButton"
+                onClick={() => {
+                  setChannel(liveTVChannelUrl(ele.channelNumber));
+                  footballFrameref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+              >
+                {ele.name}
+              </button>
+            ))}
+          </div>
+          <div className="group-label">Live WWE TV</div>
+          <div className="button-cluster">
+            {channelNumberArrayWWE.map((ele) => (
+              <button
+                type="button"
+                key={ele.name}
+                className="downloadButton"
+                onClick={() => {
+                  setChannel(liveTVChannelUrl(ele.channelNumber));
+                  footballFrameref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+              >
+                {ele.name}
+              </button>
+            ))}
+          </div>
+          <div className="group-label">Live BBC TV</div>
+          <div className="button-cluster">
+            {channelNumberArrayBBC.map((ele, i) => (
+              <button
+                type="button"
+                key={ele.channelNumber}
+                className="downloadButton"
+                onClick={() => {
+                  setChannel(liveTVChannelUrl(ele.channelNumber));
+                  footballFrameref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+              >
+                {`BBC ${i + 1}`}
+              </button>
+            ))}
+          </div>
+        </div>
 
-        <iframe
-          className="iframe"
-          src={NewContentSrc}
-          // allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen ; download"
-          allowFullScreen
-          ref={NewContentRef}
-        />
-      </div>
-
-      <Tabs
-        defaultActiveKey={key}
-        style={{ width: "100%" }}
-        items={sourceItems}
-        onChange={onSourceChange}
-        centered
-        size="large"
-      />
-
-      <div
-        // style={{ fontSize: "1.5rem" }}
-        className="netflix-heading"
-      >
-        Live Stream ALL SPORTS
-      </div>
-      {/* <div style={{ fontSize: "1rem" }}>(Use Ad Blocker)</div> */}
-      <div style={{ fontSize: "1rem" }}>Click on Channel to load match below</div>
-      <div
-        style={{ display: "flex", overflowX: "scroll", gap: "1rem", width: "100%" }}
-        // ref={Footballref}
-        ref={FootballNewref}
-      >
-        {FootballCardSources.length > 0 &&
-          FootballCardSources?.map((ele, i) => (
+        <div className="search-bar">
+          <input
+            onChange={(e) => onChangeChannelSearch(e.target.value)}
+            value={channelSearch}
+            placeholder="Search Team Name"
+            className="search"
+          />
+        </div>
+        <div className="subtle-note">For fast internet / Wi-Fi</div>
+        <div className="category-row" ref={FootballCardref}>
+          {categories.map((ele) => (
             <button
-              style={{ textWrap: "nowrap", textTransform: "uppercase" }}
-              key={ele.id + i}
-              className="downloadButton"
-              onClick={() => {
-                if (!ele.embedUrl) {
-                  setChannel(`https://ondemand.st/embed/channel/?id=${ele.id}`);
-                } else {
-                  setChannel(ele.embedUrl);
-                }
-                footballFrameref.current.scrollIntoView({ behavior: "smooth", block: "center" });
-              }}
+              type="button"
+              key={ele}
+              className={`customButton ${selectedCategory === ele ? "is-active" : ""}`}
+              onClick={() => setSelectedCategory(ele)}
             >
-              {ele.name}
+              <span>{ele}</span>
             </button>
           ))}
+        </div>
+        <Suspense fallback={<div className="loading-fallback">Loading matches…</div>}>
+          <FootballSection
+            loadingFootballCard={loadingFootballCard}
+            searchChannel={searchChannel}
+            selectedCategory={selectedCategory}
+            setFootballCardData={setFootballCardData}
+            setFootballCardLoading={setFootballCardLoading}
+            onChangeChannelSearch={onChangeChannelSearch}
+            setFootballCardSources={setFootballCardSources}
+            footballFrameref={footballFrameref}
+            setChannel={setChannel}
+          />
+        </Suspense>
       </div>
-      <div style={{ width: "100%", position: "relative" }}>
-        <Overlay channel={channel} />
-        {/* <video style={{ minHeight: 200 }} src={channel}></video> */}
-        <iframe
-          className="iframe"
-          src={channel}
-          allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen ; download"
-          allowFullScreen
-          ref={footballFrameref}
-        />
-      </div>
-      <div style={{ fontSize: "1rem" }}>Click To Watch Live (close ads)</div>
-      <div style={{ fontSize: "1rem" }}>Live Sony TV</div>
-      <div>
-        {channelNumberArray.map((ele, i) => (
-          <button
-            key={ele}
-            className="downloadButton"
-            onClick={() => {
-              liveTVChannel(ele).then((link) => {
-                setChannel(link);
-                footballFrameref.current.scrollIntoView({ behavior: "smooth", block: "center" });
-              });
-            }}
-          >
-            {`Sony Ten ${i + 1}`}
-          </button>
-        ))}
-      </div>
-      <div style={{ fontSize: "1rem" }}>Live ESPN TV</div>
-      <div>
-        {channelNumberArrayESPN.map((ele, i) => (
-          <button
-            key={ele}
-            className="downloadButton"
-            onClick={() => {
-              liveTVChannelESPN(ele).then((link) => {
-                setChannel(link);
-                footballFrameref.current.scrollIntoView({ behavior: "smooth", block: "center" });
-              });
-            }}
-          >
-            {`ESPN ${i + 1}`}
-          </button>
-        ))}
-      </div>
-      <div style={{ fontSize: "1rem" }}>Live HBO TV</div>
-      <div>
-        {channelNumberArrayHBO.map((ele, i) => (
-          <button
-            key={ele.name}
-            className="downloadButton"
-            onClick={() => {
-              liveTVChannelHBO(ele.channelNumber).then((link) => {
-                setChannel(link);
-                console.log("HBO Channel Link:", link);
-                footballFrameref.current.scrollIntoView({ behavior: "smooth", block: "center" });
-              });
-            }}
-          >
-            {`${ele.name}`}
-          </button>
-        ))}
-      </div>
-      <div style={{ fontSize: "1rem" }}>Live WWE TV</div>
-      <div>
-        {channelNumberArrayWWE.map((ele, i) => (
-          <button
-            key={ele.name}
-            className="downloadButton"
-            onClick={() => {
-              liveTVChannelWWE(ele.channelNumber).then((link) => {
-                console.log("WWE Channel Link:", link);
-                setChannel(link);
-                footballFrameref.current.scrollIntoView({ behavior: "smooth", block: "center" });
-              });
-            }}
-          >
-            {`${ele.name}`}
-          </button>
-        ))}
-      </div>
-      <div style={{ fontSize: "1rem" }}>Live BBC TV</div>
-      <div>
-        {channelNumberArrayBBC.map((ele, i) => (
-          <button
-            key={ele}
-            className="downloadButton"
-            onClick={() => {
-              liveTVChannelBBC(ele.channelNumber).then((link) => {
-                setChannel(link);
-                footballFrameref.current.scrollIntoView({ behavior: "smooth", block: "center" });
-              });
-            }}
-          >
-            {`BBC ${i + 1}`}
-          </button>
-        ))}
-      </div>
-      <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "1rem", width: "100%" }}>
-        <input
-          onChange={(e) => {
-            onChangeChannelSearch(e.target.value);
-          }}
-          value={channelSearch}
-          placeholder="Search Team Name"
-          className="search"
-        />
-        <span style={{ fontSize: "2rem", cursor: "pointer" }}></span>
-      </div>
-      <div style={{ fontSize: "1rem" }}>Match List</div>
-      <div style={{ fontSize: "1rem" }}>
-        {/* <button className="downloadButton" onClick={() => FootballCardDataApiV2()}>
-          Refresh Match List
-        </button> */}
-        <h1>For Fast Internet/Wifi</h1>
-      </div>
-      <div
-        style={{
-          display: "flex",
-          overflowX: "scroll",
-          // flexWrap: "wrap",
-          gap: "1rem",
-          width: "100%",
-        }}
-        ref={FootballCardref}
-      >
-        {categories.map((ele) => (
-          <button key={ele} className="customButton" onClick={() => setSelectedCategory(ele)}>
-            <span
-              style={{
-                textDecoration: selectedCategory === ele ? "underline" : "none",
-                textDecorationColor: selectedCategory === ele ? "#db0000" : "",
-                textDecorationThickness: selectedCategory === ele ? "0.25rem" : "",
-              }}
-            >
-              {ele}
-            </span>
-          </button>
-        ))}
-      </div>
-      {/* <div>
-        <Tabs
-          defaultActiveKey={categories.findIndex((cat) => cat === "football")}
-          style={{ height: 220, color: "red" }}
-          // items={Array.from({ length: 30 }, (_, i) => {
-          //   const id = String(i);
-          //   return {
-          //     label: `Tab-${id}`,
-          //     key: id,
-          //     disabled: i === 28,
-          //     children: `Content of tab ${id}`,
-          //   };
-          // })}
-          items={categories.map((ele) => ({
-            label: ele.toUpperCase(),
-            key: ele,
-            // children: `Content of ${ele}`,
-          }))}
-          onChange={handleModeChange}
-        />
-      </div> */}
-      <Suspense fallback={<div>Loading Football Section...</div>}>
-        <FootballSection
-          loadingFootballCard={loadingFootballCard}
-          searchChannel={searchChannel}
-          // fetchFootballSources={fetchFootballSources}
-          selectedCategory={selectedCategory}
-          FootballCardData={FootballCardData}
-          setFootballCardData={setFootballCardData}
-          setFootballCardLoading={setFootballCardLoading}
-          onChangeChannelSearch={onChangeChannelSearch}
-          user={user}
-          setFootballCardSources={setFootballCardSources}
-          footballFrameref={footballFrameref}
-          setChannel={setChannel}
-        />
-      </Suspense>
-      <div>
-        <h2>Football Source 2</h2>
-        <div>
+
+      <div className="glass-section">
+        <div className="eyebrow">Backup Streams</div>
+        <div className="netflix-heading">Football Source 2</div>
+        <div className="button-cluster">
           {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((ele, i) => (
             <button
+              type="button"
+              key={ele}
               className="downloadButton"
               onClick={() => setFootballSource2(`https://s29.yalla-sport.top/ch/ch${i}.php`)}
-            >{`Link ${i + 1}`}</button>
+            >
+              {`Link ${i + 1}`}
+            </button>
           ))}
         </div>
-        <div style={{ width: "100%", position: "relative" }}>
+        <div className="section-frame">
           <Overlay channel={footballSource2} />
           <iframe
             className="iframe"
             src={footballSource2}
-            allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen ; download ; translator"
+            title="Football source 2"
+            allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
             allowFullScreen
           />
         </div>
       </div>
-      <h2>Live TV Source 2</h2>
-      <div className="netflixRow">
-        <div className="rowPoster">
-          {Object.entries(jsonData)
-            .map(([key, value]) => ({
-              id: key,
-              ...value,
-            }))
-            .map((ele, i) => (
-              <button
-                key={ele.id + i}
-                className="downloadButtonSeries"
-                onClick={() => {
-                  fetchLiveTvSource2(ele.id);
-                }}
-              >
-                <img src={ele.logo} alt={ele.logo} />
-                <div className="posterTitle">{ele.name}</div>
-              </button>
-            ))}
+
+      <div className="glass-section">
+        <div className="eyebrow">IPTV</div>
+        <div className="netflix-heading">Live TV Source 2</div>
+        <div className="netflixRow">
+          <div className="rowPoster">
+            {Object.entries(jsonData)
+              .map(([id, value]) => ({ id, ...value }))
+              .map((ele, i) => (
+                <button
+                  type="button"
+                  key={`${ele.id}-${i}`}
+                  className="downloadButtonSeries"
+                  onClick={() => fetchLiveTvSource2(ele.id)}
+                >
+                  <img src={ele.logo} alt={ele.name || ele.logo} />
+                  <div className="posterTitle">{ele.name}</div>
+                </button>
+              ))}
+          </div>
         </div>
       </div>
     </div>

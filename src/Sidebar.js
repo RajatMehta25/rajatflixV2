@@ -1,38 +1,33 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Menu, Film, MonitorPlay } from "lucide-react";
+
 const Sidebar = ({ children }) => {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const handleCategoryClick = (category) => {
-    console.log(`Category clicked: ${category.target.innerText}`);
-    if (category.target.innerText.includes("Movies")) {
-      // Handle Movies category click
-      console.log("Movies category selected");
-      navigate("/movies");
-    }
+
+  const handleCategoryClick = (path) => {
+    if (path) navigate(path);
   };
-  const handleOpen = () => {
-    setOpen(!open);
-  };
+
   return (
-    <div style={{ display: "flex" }}>
-      <div style={{ minWidth: open ? "250px" : "25px", borderRight: "1px solid #ccc", height: "100vh" }}>
-        <h2 onClick={handleOpen} style={{ cursor: "pointer" }}>
+    <div className="sidebar">
+      <div className={`sidebar__rail ${open ? "is-open" : ""}`}>
+        <div className="sidebar__toggle" onClick={() => setOpen((prev) => !prev)} role="button" tabIndex={0} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setOpen((prev) => !prev)}>
           <Menu />
-        </h2>
-        <ul onClick={handleCategoryClick} style={{ listStyleType: "none", padding: 0 }}>
-          <li>
+        </div>
+        <ul className="sidebar__list">
+          <li className="sidebar__item" onClick={() => handleCategoryClick("/movies")}>
             <Film />
-            <span style={{ display: open ? "block" : "none" }}> Movies</span>
+            <span style={{ display: open ? "inline" : "none" }}>Movies</span>
           </li>
-          <li>
+          <li className="sidebar__item">
             <MonitorPlay />
-            <span style={{ display: open ? "block" : "none" }}>TV Shows</span>
+            <span style={{ display: open ? "inline" : "none" }}>TV Shows</span>
           </li>
         </ul>
       </div>
-      <div>{children}</div>
+      <div className="sidebar__content">{children}</div>
     </div>
   );
 };

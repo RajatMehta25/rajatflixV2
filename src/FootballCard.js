@@ -4,34 +4,35 @@ import React, { memo } from "react";
 
 import "./FootballCard.css";
 
-const FootballCard = ({ homeLogo, awayLogo, homeName, awayName, status, time, score, league, onClick, poster, index }) => {
-  const posterLinkResolver = (poster) => {
-    if (poster && poster.startsWith("http")) {
-      return poster;
-    } else {
-      return `https://damitv.st${poster}`;
+const FALLBACK_LOGO = "https://github.com/RajatMehta25/rajatflixV2/blob/main/public/rajatflix.png?raw=true";
+
+const FootballCard = ({ homeLogo, awayLogo, homeName, awayName, status, time, score, league, onClick, poster }) => {
+  const posterLinkResolver = (posterUrl) => {
+    if (posterUrl && posterUrl.startsWith("http")) {
+      return posterUrl;
     }
+    return `https://damitv.st${posterUrl || ""}`;
   };
 
-  const teamLogoResolver = (logo) => {
-    if (logo && logo.startsWith("http")) {
-      return logo;
-    } else if (logo && logo.startsWith("Gw")) {
-      return `https://github.com/RajatMehta25/rajatflixV2/blob/main/public/rajatflix.png?raw=true`;
-    } else {
-      return `https://github.com/RajatMehta25/rajatflixV2/blob/main/public/rajatflix.png?raw=true`;
-    }
-  };
+  const teamLogoResolver = (logo) => (logo && logo.startsWith("http") ? logo : FALLBACK_LOGO);
 
   return (
     <div
       className="football-card"
       style={{
-        backgroundImage: `url(	${posterLinkResolver(poster)})`,
+        backgroundImage: `url(${posterLinkResolver(poster)})`,
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}
       onClick={onClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClick?.();
+        }
+      }}
     >
       <div className="league">{league}</div>
       <div className="teams">
@@ -46,10 +47,14 @@ const FootballCard = ({ homeLogo, awayLogo, homeName, awayName, status, time, sc
         </div>
       </div>
 
-      {status === 1 ? <span className="status-live">Live</span> : <span>{moment(time).format("MMMM Do YYYY, h:mm a")}</span>}
-      {status === 1 ? <div>{score}</div> : false}
-      {status === "upcoming" ? <div>Upcoming</div> : false}
-      {index}
+      {status === 1 ? (
+        <>
+          <span className="status-live">Live</span>
+          {score ? <div>{score}</div> : null}
+        </>
+      ) : (
+        <span>{time ? moment(time).format("MMMM Do YYYY, h:mm a") : "TBD"}</span>
+      )}
     </div>
   );
 };
