@@ -1,27 +1,15 @@
-import { logEvent } from "firebase/analytics";
 import React from "react";
-import { analytics, getAnalyticsInstance } from "./firebase";
-import moment from "moment";
+import { Play } from "lucide-react";
 
-const SongCard = ({ photo, name, link, setSongPlayLink, setNowPlaying }) => {
-  const handlePlay = () => {
-    setSongPlayLink(link);
-    setNowPlaying(name);
-    const instance = analytics || getAnalyticsInstance();
-    if (instance) {
-      logEvent(instance, "song_play", {
-        song_name: name,
-        timestamp: moment().format("YYYY-MM-DD HH:mm:ss"),
-        category: "song",
-      });
-    }
-  };
+const SongCard = ({ photo, name, link, isActive, onSelectSong }) => {
+  const handlePlay = () => onSelectSong?.(link, name);
 
   return (
     <div
-      className="media-card"
+      className={`media-card song-card ${isActive ? "is-active" : ""}`}
       role="button"
       tabIndex={0}
+      aria-pressed={Boolean(isActive)}
       onClick={handlePlay}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -30,8 +18,13 @@ const SongCard = ({ photo, name, link, setSongPlayLink, setNowPlaying }) => {
         }
       }}
     >
-      <img className="media-card__art" src={photo} alt={name} />
+      <img className="media-card__art" src={photo} alt={name} loading="lazy" />
       <div className="media-card__caption">{name}</div>
+      {isActive ? (
+        <span className="song-card__badge" aria-hidden="true">
+          <Play size={13} fill="currentColor" />
+        </span>
+      ) : null}
     </div>
   );
 };
