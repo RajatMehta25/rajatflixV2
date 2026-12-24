@@ -1,20 +1,26 @@
 import React, { useEffect, useState } from "react";
+import { collection, getCountFromServer } from "firebase/firestore";
+import { db } from "./firebase";
 
 const UserCount = () => {
-  const [count, setCount] = useState(Math.floor(Math.random() * (10000 - 7000 + 1)) + 50000);
+  const [count, setCount] = useState(null);
+
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCount(Math.floor(Math.random() * (1000000 - 7000 + 1)) + 7000);
-    }, 2000);
-    return () => clearInterval(timer);
+    let active = true;
+    getCountFromServer(collection(db, "Users"))
+      .then((snapshot) => {
+        if (active) setCount(snapshot.data().count);
+      })
+      .catch((error) => console.warn("Unable to fetch user count:", error));
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (
-    <div style={{ fontSize: "1.5rem", fontFamily: "monospace", textAlign: "center" }}>
-      WorldWide Active User Count :{" "}
-      <span style={{ color: "#db0000" }} className="blinking-text">
-        {count}
-      </span>
+    <div className="glass-panel user-count">
+      Registered Users :{" "}
+      <span className="blinking-text">{count === null ? "—" : count.toLocaleString()}</span>
     </div>
   );
 };

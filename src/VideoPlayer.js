@@ -3,13 +3,10 @@ const VideoPlayer = ({ playLink }) => {
     <div>
       <iframe
         className="iframe"
-        // ref={iframeRef}
         src={playLink}
-        allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen ; download"
+        title="Video player"
+        allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
         allowFullScreen
-        allowfullscreen="true"
-        // onLoad={handleIframeLoad}
-        id="myIframe"
       />
     </div>
   );

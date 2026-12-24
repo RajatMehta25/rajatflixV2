@@ -4,10 +4,10 @@ const Header = ({ userDetails, handleLogout }) => {
   return (
     <div className="HeaderContainer">
       <div className="logo">
-        <img src="rajatflix.png" />
+        <img src="rajatflix.png" alt="RajatFlix logo" />
       </div>
       <div className="userDetailsRow">
-        <img className="userImage" src={`${userDetails?.photo}`} />
+        <img className="userImage" src={`${userDetails?.photo || ""}`} alt={userDetails?.name || "User"} />
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div className="username">{userDetails?.name}</div>
           <button className="logoutButton" onClick={handleLogout}>
@@ -15,7 +15,7 @@ const Header = ({ userDetails, handleLogout }) => {
           </button>
         </div>
       </div>
-      <div>(Subscription Valid Till : {userDetails?.expiryTime})</div>
+      <div className="expiry-badge">Subscription valid till {userDetails?.expiryTime}</div>
     </div>
   );
 };

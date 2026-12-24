@@ -6,7 +6,8 @@ const KapilBox = ({ Kapilref, kapils02, episode, setEpisode }) => {
         <iframe
           className="iframe"
           src={episode}
-          allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen ; download"
+          title="Kapil Sharma Season 2"
+          allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
           allowFullScreen
         />
       </div>
@@ -16,7 +17,7 @@ const KapilBox = ({ Kapilref, kapils02, episode, setEpisode }) => {
         ref={Kapilref}
       >
         {kapils02.map((ele, i) => (
-          <button key={ele.downloadLink + i} className="downloadButton" onClick={() => setEpisode(ele.downloadLink)}>
+          <button key={`${ele.name}-${i}`} className="downloadButton" onClick={() => setEpisode(ele.downloadLink)}>
             {ele.name}
           </button>
         ))}

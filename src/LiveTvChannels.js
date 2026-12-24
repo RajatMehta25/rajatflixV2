@@ -177,12 +177,6 @@ export const jsonData = {
     logo: "https://i.ibb.co/2q6qJmy/20240727-042215.png",
     group: "Sports",
   },
-  beinsports1: {
-    url: "https://vlive.pages.dev/prime?id=beinsports1",
-    name: "Bein Sports 1",
-    logo: "https://iili.io/dXNG2zg.md.png",
-    group: "Football",
-  },
   star1in: {
     url: "https://vlive.pages.dev/crichd?id=star1in",
     name: "Star Sports 1",
@@ -473,7 +467,7 @@ export const jsonData = {
     logo: "https://i.ibb.co/KGK6MNF/Picsart-24-07-27-01-35-56-981.png",
     group: "Sports",
   },
-  spotv: {
+  spotv2: {
     url: "https://vlive.pages.dev/prime?id=spotv2",
     name: "SPOTV 2",
     logo: "https://i.ibb.co/KGK6MNF/Picsart-24-07-27-01-35-56-981.png",

@@ -1,23 +1,19 @@
 // Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-import { getAnalytics } from "firebase/analytics";
+import { getApp, getApps, initializeApp } from "firebase/app";
+import { getAnalytics, isSupported as isAnalyticsSupported } from "firebase/analytics";
+import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
 import {
-  initializeAuth,
-  indexedDBLocalPersistence,
   browserLocalPersistence,
   browserPopupRedirectResolver,
   browserSessionPersistence,
-  connectAuthEmulator,
   getAuth,
+  indexedDBLocalPersistence,
+  initializeAuth,
 } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
-import { getMessaging } from "firebase/messaging";
-
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
+import { getMessaging, isSupported as isMessagingSupported } from "firebase/messaging";
 
 // Your web app's Firebase configuration
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
   apiKey: process.env.REACT_APP_FIREBASE_API_KEY,
   authDomain: process.env.REACT_APP_FIREBASE_AUTH_DOMAIN,
@@ -28,38 +24,58 @@ const firebaseConfig = {
   measurementId: process.env.REACT_APP_FIREBASE_MEASUREMENT_ID,
 };
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
+// Initialize Firebase (guard against duplicate initialization during HMR)
+const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
-const auth = initializeAuth(app, {
-  persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
-  popupRedirectResolver: browserPopupRedirectResolver,
-});
-const messaging = getMessaging(app);
+const recaptchaSiteKey = process.env.REACT_APP_RECAPTCHA_V3_SITE_KEY;
+if (recaptchaSiteKey) {
+  try {
+    initializeAppCheck(app, {
+      provider: new ReCaptchaV3Provider(recaptchaSiteKey),
+      isTokenAutoRefreshEnabled: true,
+    });
+  } catch (error) {
+    console.warn("App Check initialization failed:", error);
+  }
+}
+
+let auth;
+try {
+  auth = initializeAuth(app, {
+    persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+    popupRedirectResolver: browserPopupRedirectResolver,
+  });
+} catch (error) {
+  // initializeAuth throws auth/already-initialized on hot reloads
+  auth = getAuth(app);
+}
+
 const db = getFirestore(app);
-const analytics = getAnalytics(app);
+
+let analytics = null;
+const analyticsReady = isAnalyticsSupported()
+  .then((supported) => {
+    if (supported) analytics = getAnalytics(app);
+    return analytics;
+  })
+  .catch((error) => {
+    console.warn("Firebase Analytics unavailable:", error);
+    return null;
+  });
+
+let messaging = null;
+const messagingReady = isMessagingSupported()
+  .then((supported) => {
+    if (supported) messaging = getMessaging(app);
+    return messaging;
+  })
+  .catch((error) => {
+    console.warn("Firebase Messaging unavailable:", error);
+    return null;
+  });
+
+export const getAnalyticsInstance = () => analytics;
+export const getAnalyticsInstanceAsync = () => (analytics ? Promise.resolve(analytics) : analyticsReady);
+export const getMessagingInstance = () => (messaging ? Promise.resolve(messaging) : messagingReady);
 
 export { app as default, auth, db, messaging, analytics };
-
-// The commented out code below can be moved to a separate file to keep this one clean.
-//   return getToken(messaging, { vapidKey: process.env.REACT_APP_VAPID_KEY })
-//     .then((currentToken) => {
-//       if (currentToken) {
-//         console.log("current token for client: ", currentToken);
-//         // Perform any other neccessary action with the token
-//       } else {
-//         // Show permission request UI
-//         console.log("No registration token available. Request permission to generate one.");
-//       }
-//     })
-//     .catch((err) => {
-//       console.log("An error occurred while retrieving token. ", err);
-//     });
-// };
-// export const onMessageListener = () =>
-//   new Promise((resolve) => {
-//     onMessage(messaging, (payload) => {
-//       console.log("payload", payload);
-//       resolve(payload);
-//     });
-//   });
