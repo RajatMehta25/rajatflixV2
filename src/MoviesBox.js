@@ -162,6 +162,7 @@ const MoviesData = [
     name: "Spiderman Brand New Day",
     img: "https://media.themoviedb.org/t/p/w600_and_h900_face/iPOn6DinuVyLY17YM9mKuPofV08.jpg",
   },
+  { id: 82596, name: "Emily in Paris", img: "https://www.themoviedb.org/t/p/w1280/c0bkO416OU7YGdOFktk45H8REgL.jpg" },
   {
     id: 1081003,
     name: "SuperGirl",
