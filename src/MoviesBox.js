@@ -156,6 +156,7 @@ const TVSeriesData = [
 ];
 
 const MoviesData = [
+  { id: 1145110, name: "KING", img: "https://www.themoviedb.org/t/p/w1280/mCeqj456ZX9ylpdgOfUAdffF8xM.jpg" },
   { id: 1003596, name: "Avengers:Doomsday", img: "https://www.themoviedb.org/t/p/w1280/jzPwsojjFStf5lR5Nm07w2hH56G.jpg" },
   { id: 1170608, name: "Dune Part 3", img: "https://www.themoviedb.org/t/p/w1280/d43fvHQsIMa4kpyhKXw0haEJIvI.jpg" },
   {
